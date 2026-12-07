@@ -1,0 +1,20 @@
+# Transição para o Lua-Flash Studio Editor
+
+Base: core-1.0-rc1, commit 6b3c70ac9886b15ea9b0fd151a596bc75d1ea5cf. O código do núcleo permanece independente; o editor consome suas APIs e o manifesto LUAFPROJECT 1. Esta é uma proposta técnica de sequência, não um design visual aprovado.
+
+## Primeiro incremento sugerido
+1. Camada de documento editável: abrir/criar projeto, estado de edição separado do runtime, validação, serialização, undo/redo.
+2. Shell desktop do editor: área de trabalho, lista de cenas/recursos, viewport, inspetor. A aparência, organização definitiva e tecnologia da interface ainda dependem de decisão do criador.
+3. Preview isolado: instanciar ProjectPlayer a partir de cópia validada; encerrar preview sem alterar o documento.
+4. Importação: seleção de arquivos e armazenamento exclusivo por adaptador de autoria; reutilizar MediaImport/MediaLove.
+5. Ferramentas narrativas e 2D: diálogo/escolhas, sprites e mapas, eventos visuais, timeline; rigging avançado opcional.
+6. Testes de projetos reais, empacotamento e homologação física.
+
+## Fronteiras
+- O editor não escreve dados dentro da engine original Lua-Flash.
+- Não executar scripts de projetos não confiáveis.
+- Não substituir o GameHost por uma interface narrativa obrigatória.
+- Não tornar rede dependência do runtime offline.
+- Não antecipar publicação comercial, licença, suporte móvel certificado ou multiplayer público.
+
+Nenhum código do editor iniciado nesta passagem. A etapa seguinte pode começar pela camada de documento, sem fixar layout ou toolkit visual.

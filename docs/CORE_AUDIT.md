@@ -48,3 +48,6 @@ CI 0.9.18 aprovado (47933596960). Escolhas agora são paginadas por linhas do wr
 
 ## Passagem 5 — correção do encerramento (0.9.20)
 CI 0.9.19 (47935243638): suites Lua, TCP, benchmark e Box2D passaram; smoke gráfico executou narrativa, gameplay e resize, mas falhou depois de fechar o player. O log registra callback de mouse em examples/project_launcher.lua:38 atingindo assert de Player:dispatch após close. Correção: callbacks do adaptador LÖVE não encaminham eventos, update, draw ou resize após close; quit idempotente. API do Player permanece estrita. Regressão em Lua 5.1/5.4 e smoke LÖVE com eventos tardios explícitos. CI do novo commit pendente. Não criar RC1 antes de CI verde.
+
+## Resultado do pré-candidato
+CI 0.9.20 (47936096514) passou integralmente; regressão de encerramento confirmada, incluindo eventos após close e smoke gráfico LÖVE. A branch core-1.0-rc1 referencia o commit 6b3c70ac9886b15ea9b0fd151a596bc75d1ea5cf, sem mudança no código testado. Limitações anteriores permanecem registradas; nenhum teste físico novo foi realizado.

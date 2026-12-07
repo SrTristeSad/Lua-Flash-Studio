@@ -2,7 +2,9 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.9.20 pré-candidato
+## Core 1.0 RC1 — candidato de desenvolvimento
+
+Base validada: Core 0.9.20, commit `6b3c70a`, preservado na [branch core-1.0-rc1](https://github.com/SrTristeSad/Lua-Flash-Studio/tree/core-1.0-rc1). [CI aprovado](https://github.com/SrTristeSad/Lua-Flash-Studio/actions/runs/47936096514). Ainda não é 1.0 final nem uma release comercial.
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -46,7 +48,7 @@ Cenas podem declarar HUD com botões que emitem eventos, barras e rótulos ligad
 
 Rede experimental para desenvolvimento local: instale LuaSocket e execute `lua examples/network_server.lua` e, em outro terminal, `lua examples/network_client.lua`. TCP sem criptografia/autenticação, por padrão apenas localhost; não é servidor público pronto. Reconexão explícita inicia nova sessão e recebe snapshot completo.
 
-Auditoria em andamento (quatro passagens): [relatório e pendências](docs/CORE_AUDIT.md). Pré-candidato: correção de eventos tardios no encerramento; RC1 condicionado ao CI verde.
+Auditoria em andamento (quatro passagens): [relatório e pendências](docs/CORE_AUDIT.md). Cinco passagens de auditoria concluídas; correção de encerramento validada no CI da base RC1.
 
 Microbenchmark CPU/heap Lua (informativo): `lua tests/benchmark_core.lua`. Cache de recursos tem orçamentos configuráveis; não representa toda a memória do processo.
 
