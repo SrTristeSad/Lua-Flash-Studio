@@ -6,9 +6,9 @@ O foco é a execução de visual novels e gameplay 2D independente em Lua/LÖVE.
 - [x] Narrativa básica, escolhas/condições, palco, diálogos, localização, áudio e slots narrativos (0.3-0.5).
 - [x] Box2D opcional, tilemaps, câmera e GameHost independente (0.6-0.7.1).
 - [x] Partículas, shaders, luz radial e A* básico (0.8; CI 47856327739).
-- [ ] Rig 2D: FK, IK de dois elos, anexos rígidos, pesos CPU e renderização integrada (0.9.0, CI verde); timeline, crossfade e estados (0.9.1, CI verde 47870404735); integração de personagens narrativos e exemplo procedural (0.9.2, CI verde 47881272913).
-- [ ] Capítulos, chamadas/retornos, variáveis locais/globais, versionamento e compatibilidade de saves narrativos (0.9.3 implementado, CI a confirmar).
-- [ ] Persistência de gameplay opt-in, estado seguro por dados, retomada e integração com história; teste de save/load em jogo independente.
+- [x] Rig 2D: FK, IK de dois elos, anexos rígidos, pesos CPU e renderização integrada (0.9.0, CI verde); timeline, crossfade e estados (0.9.1, CI verde 47870404735); integração de personagens narrativos e exemplo procedural (0.9.2, CI verde 47881272913).
+- [x] Capítulos, chamadas/retornos, variáveis locais/globais, versionamento e compatibilidade de saves narrativos (0.9.3, CI verde 47895524602).
+- [ ] Persistência de gameplay opt-in, estado seguro por dados, retomada e integração com história; teste de save/load em jogo independente (0.9.4 implementado, CI a confirmar).
 - [ ] Manifesto versionado, importação de recursos e mapas, validação de paths e limites; execução de projeto declarativo sem código não confiável.
 - [ ] Eventos visuais por dados, ações/condições registradas e API Lua documentada; limites de execução e política de confiança.
 - [ ] Input por ações e remapeamento, teclado, toque, mouse e gamepad; UI responsiva de runtime independente, melhorias de áudio e ciclo de vida.

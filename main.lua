@@ -16,6 +16,7 @@ local Assets=require("examples.novel_assets")
 local Host=require("engine.game_host")
 local Platform=require("examples.platform_runtime")
 local host
+local save,load
 local engine,story,camera,input,session,stage,renderer,dialogue,font,layout
 local message=""
 local playback,locale,theme,audio,slots
@@ -48,9 +49,9 @@ local function resize(w,h)
   layout=Dialogue.layout(w,h,font:getHeight())
 end
 function love.load()
-  love.window.setTitle("Lua-Flash Studio | Core 0.9.2")
+  love.window.setTitle("Lua-Flash Studio | Core 0.9.4")
   engine=Core.new();input=Input.new()
-  host=Host.new({physics=love.physics});host:register("challenge",Platform.new)
+  host=Host.new({physics=love.physics,save=function() return save() end,load=function() return load() end,status=function() return message end});host:register("challenge",Platform.new)
   engine:scene("intro");engine:scene("challenge");engine:load("intro")
   local resources=Resources.new(love.graphics)
   stage=Stage.new(resources,Assets.register(resources,love.graphics,love.image))
@@ -92,7 +93,7 @@ function love.resize(w,h)
     if session.active then host:dispatch("resize",w,h) else resize(w,h);sync(true) end
   end
 end
-local function settle(immediate)
+local function settle(immediate,resumed)
   for i=1,100 do
     local n=story:node()
     if n.kind=="branch" or n.kind=="set" or n.kind=="chapter" or n.kind=="call" or n.kind=="return" or (n.kind=="choice" and #story:options()==0 and n.fallback) then
@@ -100,7 +101,9 @@ local function settle(immediate)
     elseif n.kind=="minigame" then
       if session:begin() then
         input:reset();audio:stop("voice")
-        local ok,err=pcall(host.start,host,n.scene,{language=locale.language})
+        local ok,err=true,nil
+        if resumed then host=resumed;resumed=nil
+        else ok,err=pcall(host.start,host,n.scene,{language=locale.language}) end
         if not ok then session:cancel();message=tostring(err) end
       end
       if not session.active then sync(immediate) end
@@ -120,16 +123,26 @@ end
 local function nextLine()
   if not session.active and not showHistory and playback:advance(story,dialogue) then settle() end
 end
-local function save()
-  if session.active then return end
-  local ok=slots:write(slot,story)
-  message=ok and tr("saved") or tr("failed")
+save=function()
+  local success,ok=pcall(function()
+    local checkpoint=session.active and host:checkpoint() or nil
+    return slots:write(slot,story,checkpoint)
+  end)
+  message=success and ok and tr("saved") or tr("failed")
+  return success and ok
 end
-local function load()
-  if session.active then return end
-  local ok,backup=slots:load(slot,story)
+load=function()
+  local ok,backup,resumed=slots:load(slot,story,function(raw,id)
+    return host:resume(raw,id,{language=locale.language})
+  end)
   message=ok and tr(backup and "recovered" or "loaded") or tr("missing")
-  if ok then playback:restoreSeen(story);playback:setMode("manual");syncedRevision=nil;settle(true) end
+  if ok then
+    if session.active then host:close();session:cancel() end
+    input:reset();showHistory=false
+    playback:restoreSeen(story);playback:setMode("manual");syncedRevision=nil
+    resize(love.graphics.getDimensions());settle(true,resumed)
+  end
+  return ok
 end
 local function toggleAuto() playback:setMode(playback.mode=="auto" and "manual" or "auto") end
 local function toggleSkip() playback:setMode(playback.mode=="skipSeen" and "manual" or "skipSeen") end

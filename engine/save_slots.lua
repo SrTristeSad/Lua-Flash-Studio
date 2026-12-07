@@ -1,6 +1,8 @@
--- Numbered slots around the existing compatible LUAFNOVEL 1 codec.
+-- Numbered slots; legacy narrative formats and optional gameplay envelope.
 -- Keep one validated previous copy; not a guarantee of atomic writes.
 local Save=require("engine.story_save")
+local Data=require("engine.game_data")
+local MAGIC="LUAFGAME 1\n"
 local Slots={}
 Slots.__index=Slots
 function Slots.new(fs,storyId,count)
@@ -13,17 +15,31 @@ function Slots:_name(index)
 end
 local function validate(bytes,storyId,story)
   if not bytes then return false end
-  local ok,s=pcall(Save.decode,bytes,storyId)
+  local ok,s,game=pcall(function()
+    if bytes:sub(1,#MAGIC)==MAGIC then
+      local d=Data.decode(bytes:sub(#MAGIC+1))
+      assert(type(d)=="table" and type(d.story)=="string" and type(d.game)=="string" and #d.game<=256*1024,"invalid gameplay envelope")
+      return Save.decode(d.story,storyId),d.game
+    end
+    return Save.decode(bytes,storyId)
+  end)
   if not ok then return false end
   local Narrative=require("engine.narrative")
   local probe=Narrative.new(story.nodes,story.current)
   local valid=pcall(probe.restore,probe,s)
-  return valid,s
+  if valid and game and probe:node().kind~="minigame" then return false end
+  return valid,s,game
 end
-function Slots:write(index,story)
+function Slots:write(index,story,game)
   local name=self:_name(index)
   local file="novel_"..name..".sav"
   local bytes=Save.encode(self.storyId,story:snapshot())
+  if game~=nil then
+    assert(story:node().kind=="minigame" and type(game)=="string" and #game<=256*1024,"invalid gameplay save")
+    local d=Data.decode(game)
+    assert(type(d)=="table" and d.id==story:node().scene,"checkpoint does not match narrative")
+    bytes=MAGIC..Data.encode({story=bytes,game=game})
+  end
   local old=self.fs.read(file)
   if validate(old,self.storyId,story) then
     local ok,err=self.fs.write(file..".bak",old)
@@ -31,11 +47,21 @@ function Slots:write(index,story)
   end
   return self.fs.write(file,bytes)
 end
-function Slots:load(index,story)
+function Slots:load(index,story,prepare)
   local file="novel_"..self:_name(index)..".sav"
   for _,suffix in ipairs({"",".bak"}) do
-    local valid,s=validate(self.fs.read(file..suffix),self.storyId,story)
-    if valid then story:restore(s);return true,suffix~="" end
+    local valid,s,game=validate(self.fs.read(file..suffix),self.storyId,story)
+    if valid then
+      local ready,candidate=true,nil
+      if game then
+        ready=false
+        if type(prepare)=="function" then
+          ready,candidate=pcall(prepare,game,story.nodes[s.current].scene)
+          ready=ready and candidate~=nil and candidate~=false
+        end
+      end
+      if ready then story:restore(s);return true,suffix~="",candidate end
+    end
   end
   return false,"invalid or missing save"
 end

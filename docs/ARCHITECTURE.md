@@ -1,4 +1,4 @@
-# Core 0.9.3 — arquitetura experimental
+# Core 0.9.4 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -114,6 +114,13 @@ sm:trigger("greet")
 - `scope="local"` em set, condições e opções (para atribuições); `resultScope="local"` em minigame. O padrão continua global. Não há fallback implícito entre escopos. `story.variables` mantém compatibilidade; `getVariable(name,scope)` lê o escopo indicado.
 - Saves LUAFNOVEL 2 preservam capítulo, locais e frames; leitor aceita formato 1 anterior e o escritor mantém formato 1 quando não há estado de escopo. Dados escalares, limite de 1 MiB e sem execução de código. Restaurar valida os IDs antes de alterar o runtime. Não há migração automática de IDs renomeados.
 - A demonstração reconhece os novos nós de fluxo; testes de narrativa incluem chamadas aninhadas, save/load, condições locais e limites. Persistência interna de gameplay e variáveis por personagem dedicadas ficam para etapas seguintes (personagens podem usar chaves globais convencionais).
+
+## Checkpoints de gameplay 0.9.4
+- Opt-in: jogo define saveVersion inteiro positivo, snapshot() que retorna tabela de dados e restore(state) que valida e aplica o próprio esquema. Host:checkpoint() retorna bytes limitados a 256 KiB; Host:resume(bytes,expectedId,options) cria candidato independente, com a mesma registry e serviços, sem modificar o jogo corrente. Chamar entre atualizações. O criador fecha o host anterior após sucesso. Versões desconhecidas são rejeitadas; migração não automática.
+- GameData aceita números finitos, booleanos, strings binárias e tabelas simples com chaves de texto ou inteiros positivos até 1 milhão. Sem metatables, ciclos, funções ou execução de texto; profundidade 32, 50 mil valores e 2 MiB. Tabelas compartilhadas são copiadas por valor.
+- Slots:write(index,story,checkpoint) usa envelope LUAFGAME 1 apenas em nó minigame com ID correspondente; mantém LUAFNOVEL 1/2 para saves narrativos. Slots:load(index,story,prepare) chama prepare(bytes,sceneId) antes de restaurar a história e retorna o candidato como terceiro resultado. Sem prepare não carrega o checkpoint (pode recuperar backup anterior). Backup mantém validação estrutural; a validação semântica é feita pelo jogo ao carregar. Sem garantia de atomicidade de disco.
+- Demo: F5/F9 e botões próprios do jogo para salvar/carregar o slot escolhido no player narrativo. Guarda posição, velocidade e tempo do personagem; reconstrói cenário, reseta input e efeitos cosméticos. Não serializa contatos Box2D, partículas, câmera exata ou objetos arbitrários. Jogos sem snapshot/restore continuam funcionando, mas não oferecem checkpoint interno.
+- Testes de codec, falhas de restauração, integração com resultado narrativo, backup, e restauração do jogo demonstrativo com Box2D real.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
