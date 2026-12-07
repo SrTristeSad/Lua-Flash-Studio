@@ -1,4 +1,4 @@
-# Core 0.9.5 — arquitetura experimental
+# Core 0.9.6 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -128,6 +128,13 @@ sm:trigger("greet")
 - Project:scene(id) cria uma Scene nova de objetos ordenados pai antes do filho, transformações, sprites e animações por atlas. Project:map(id) importa tiles esparsos, camadas e colisores compatíveis com Tilemap, e retorna o descritor do atlas. Project:preflight(resources) carrega imagens e verifica frames reais; arquivos de áudio são abertos somente por adaptador explícito Project:audioFactory(audio). Limite de 65535 frames por atlas.
 - Project:story() cria uma Narrative independente, sem views nesta versão; IDs de minigames precisam estar declarados e suas fábricas ainda são registradas explicitamente pelo host confiável. Nenhuma fábrica, script, shader ou módulo é carregado por caminho do manifesto. Entradas story ou scene; o host escolhe o runtime e mantém controle do loop.
 - Exemplo de definição em examples/project_manifest.lua (arte ilustrativa não incluída). A demo principal anterior continua independente. Importação de arquivos externos/cópia de mídia, rig declarativo, catálogo visual narrativo, componentes de física, editor e integração completa do player de projetos ainda pendentes. O manifesto não é formato JSON/TMX; migrações de versões futuras não automáticas.
+
+## Catálogo narrativo e eventos visuais 0.9.6
+- Manifesto 1 aceita campo opcional catalog com backgrounds por ID e characters com expressions. Cada expressão usa asset, frame opcional ou animation e clip opcionais; convertida por Project:catalog() para Stage. Story aceita view com background, actors (id, expression, x, y, height, z), duration. Validação de referências, duplicatas, limites e frames na preflight. Rig por dados e player completo ainda pendentes; fábricas Lua existentes continuam disponíveis em catálogos confiáveis.
+- Cenas podem declarar logic={variables={score=0},rules={...}}. Cada regra tem event, when opcional (lista AND de {var,op,value}) e actions. Comparações eq/ne/lt/le/gt/ge; ordenadas apenas para números. Ações nativas set/add (var,value), emit (event), enable (object,value), transform (object,property,value), play (object,clip). Transform rejeita objetos com corpo físico. Somente sprite animation nesta ação play.
+- Logic.new(scene,definition,extensions) aceita extensões confiáveis por nome com validate(self,action) e run(self,action), sem sobrescrever ações nativas. O manifesto não registra funções. Logic:emit(event) enfileira; Logic:flush() executa FIFO e regras na ordem declarada. Scene:update emite update e drena após física. Outros eventos (teclado, colisão, UI) devem ser encaminhados explicitamente pelo criador. Exemplo: scene.logic:emit("tap").
+- Limites: 256 regras, 64 ações por regra, 32 condições, 256 eventos pendentes, 4096 passos por flush. Erro limpa fila e mantém ações já realizadas; não é transação. Sem loops recursivos, scripts de arquivos ou funções de sistema embutidas. Variáveis de logic pertencem à cena e não são automaticamente salvas. Editor gráfico de regras, adaptadores de input e física e integração de player seguem pendentes.
+- Testes verificam pipeline de Stage, referência inválida, instâncias independentes, regras, extensões confiáveis e proteção contra ciclo. O editor e o formato declarativo de rig ainda não fazem parte desta versão.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.

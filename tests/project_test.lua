@@ -40,4 +40,20 @@ local storyDef={version=1,id="novel",title="Novel",entry={kind="story"},games={p
 local k,story=Project.decode(Project.encode(storyDef)):openEntry()
 assert(k=="story" and story:advance() and story:finishMinigame(true) and story.variables.won)
 storyDef.games={};assert(not pcall(Project.new,storyDef))
-print("Versioned project manifests, resource references and map import tests passed")
+local Stage=require("engine.novel_stage")
+local novel={version=1,id="visual",title="Visual",entry={kind="story"},
+ assets={bg={kind="image",path="assets/bg.png"},actor={kind="atlas",path="assets/actor.png",frameWidth=16,frameHeight=16}},
+ animations={idle={asset="actor",initial="idle",clips={idle={fps=8,frames={1,2}}}}},
+ catalog={backgrounds={room={asset="bg"}},characters={hero={expressions={default={asset="actor",animation="idle"},still={asset="actor",frame=2}}}}},
+ story={start="hello",nodes={hello={kind="say",text="Hi",next="end",view={background="room",actors={{id="hero",x=.3}}}},["end"]={kind="end",view={actors={}}}}}}
+local visual=Project.decode(Project.encode(novel))
+assert(visual:preflight(Resources.new(g)))
+local _,story2=visual:openEntry()
+local stage=Stage.new(Resources.new(g),visual:catalog())
+stage:setView(story2:node().view,true);stage:update(.125)
+assert(stage.entries["actor:hero"].object.components.animation:frame()==2)
+assert(stage.entries.background)
+story2:advance();stage:setView(story2:node().view,true);assert(not next(stage.entries))
+novel.story.nodes.hello.view.actors[1].expression="missing"
+assert(not pcall(Project.new,novel))
+print("Versioned project manifests, visual catalog, resources and map import tests passed")

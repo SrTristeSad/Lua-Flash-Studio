@@ -4,6 +4,7 @@ local Scene=require("engine.scene")
 local Tilemap=require("engine.tilemap")
 local Narrative=require("engine.narrative")
 local Animation=require("engine.sprite_animation")
+local Logic=require("engine.visual_events")
 local Project={}
 Project.__index=Project
 local MAGIC="LUAFPROJECT 1\n"
@@ -79,7 +80,7 @@ function Project:_sprite(s)
 end
 function Project:scene(name)
   local d=assert(self.manifest.scenes[id(name)],"unknown scene")
-  fields(d,{objects=true})
+  fields(d,{objects=true,logic=true})
   local scene=Scene.new(name)
   for _,o in ipairs(array(d.objects,2048)) do
     fields(o,{id=true,parent=true,enabled=true,transform=true,sprite=true})
@@ -99,6 +100,7 @@ function Project:scene(name)
       end
     end
   end
+  if d.logic then scene.logic=Logic.new(scene,d.logic) end
   return scene
 end
 function Project:map(name)
@@ -119,14 +121,64 @@ function Project:map(name)
   end
   return m,a
 end
+-- Convert visual IDs to the existing Stage catalog without loading any Lua.
+function Project:_expression(d)
+  fields(d,{asset=true,frame=true,animation=true,clip=true})
+  local a=self:asset(d.asset)
+  assert(a.kind=="image" or a.kind=="atlas","invalid visual asset")
+  local out={path=a.path,frameWidth=a.frameWidth,frameHeight=a.frameHeight}
+  if d.frame~=nil then
+    assert(a.kind=="atlas" and not d.animation,"static frame requires atlas")
+    out.frame=integer(d.frame,1,65535)
+  end
+  if d.animation then
+    local anim=assert(self.manifest.animations[id(d.animation)],"unknown visual animation")
+    assert(a.kind=="atlas" and anim.asset==d.asset,"visual atlas mismatch")
+    out.clips=clone(anim.clips);out.clip=d.clip or anim.initial
+    assert(out.clips[id(out.clip)],"unknown visual clip")
+  else assert(d.clip==nil,"clip requires animation") end
+  return out
+end
+function Project:catalog()
+  local d=self.manifest.catalog or {}
+  fields(d,{backgrounds=true,characters=true})
+  local result={backgrounds={},characters={}}
+  for name,b in pairs(dict(d.backgrounds or {},256)) do
+    result.backgrounds[name]=self:_expression(b)
+  end
+  for name,c in pairs(dict(d.characters or {},256)) do
+    fields(c,{expressions=true})
+    local expressions={}
+    for expression,v in pairs(dict(c.expressions,128)) do expressions[expression]=self:_expression(v) end
+    assert(next(expressions),"empty character")
+    result.characters[name]={expressions=expressions}
+  end
+  return result
+end
+local function validateView(view,catalog)
+  fields(view,{background=true,actors=true,duration=true})
+  if view.duration~=nil then num(view.duration,0,10) end
+  if view.background then assert(catalog.backgrounds[id(view.background)],"unknown background") end
+  local seen={}
+  for _,a in ipairs(array(view.actors or {},128)) do
+    fields(a,{id=true,expression=true,x=true,y=true,height=true,z=true})
+    local name=id(a.id)
+    assert(not seen[name],"duplicate actor");seen[name]=true
+    local c=assert(catalog.characters[name],"unknown character")
+    assert(c.expressions[id(a.expression or "default")],"unknown expression")
+    for _,k in ipairs({"x","y"}) do if a[k]~=nil then num(a[k],0,1) end end
+    if a.height~=nil then num(a.height,.05,2) end
+    if a.z~=nil then num(a.z,-9999,9999) end
+  end
+end
 function Project:story()
   local d=assert(self.manifest.story,"project has no story")
   fields(d,{start=true,nodes=true,variables=true})
   dict(d.nodes,4096)
+  local catalog=self:catalog()
   for _,n in pairs(d.nodes) do
     assert(type(n)=="table","invalid node")
-    -- Stage catalogs and trusted game factories are supplied by the host, not loaded from files.
-    assert(n.view==nil,"manifest 1 does not yet support story views")
+    if n.view then validateView(n.view,catalog) end
     if n.kind=="minigame" then assert(self.manifest.games[n.scene]==true,"undeclared game") end
     if n.kind=="choice" then array(n.options,128) end
   end
@@ -134,7 +186,7 @@ function Project:story()
 end
 function Project.new(definition)
   local d=clone(definition)
-  fields(d,{version=true,id=true,title=true,entry=true,assets=true,animations=true,scenes=true,maps=true,story=true,games=true})
+  fields(d,{version=true,id=true,title=true,entry=true,assets=true,animations=true,scenes=true,maps=true,story=true,games=true,catalog=true})
   assert(d.version==1,"unsupported project version");id(d.id)
   assert(type(d.title)=="string" and #d.title>0 and #d.title<=256,"invalid title")
   d.assets=d.assets or {};d.animations=d.animations or {};d.scenes=d.scenes or {};d.maps=d.maps or {};d.games=d.games or {}
@@ -156,6 +208,7 @@ function Project.new(definition)
     end
     assert(a.clips[id(a.initial)],"unknown initial clip")
   end
+  self:catalog()
   for _,v in pairs(dict(d.games,128)) do assert(v==true,"game declarations must be true") end
   for name in pairs(dict(d.scenes,128)) do self:scene(name) end
   for name in pairs(dict(d.maps,64)) do self:map(name) end
@@ -205,6 +258,12 @@ function Project:preflight(resources)
       if s and s.frame then assert(s.frame<=counts[s.asset],"sprite frame outside atlas") end
     end
   end
+  local catalog=self.manifest.catalog or {}
+  local function checkVisual(v)
+    if v.frame then assert(v.frame<=counts[v.asset],"visual frame outside atlas") end
+  end
+  for _,b in pairs(catalog.backgrounds or {}) do checkVisual(b) end
+  for _,c in pairs(catalog.characters or {}) do for _,v in pairs(c.expressions) do checkVisual(v) end end
   for _,m in pairs(self.manifest.maps) do
     for _,l in ipairs(m.layers) do
       for _,c in ipairs(l.tiles or {}) do assert(c[3]<=counts[m.atlas],"tile outside atlas") end
