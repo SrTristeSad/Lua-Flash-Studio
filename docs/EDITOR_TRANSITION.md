@@ -18,4 +18,7 @@ Base: core-1.0-rc1, commit 6b3c70ac9886b15ea9b0fd151a596bc75d1ea5cf. O código d
 - Não antecipar publicação comercial, licença, suporte móvel certificado ou multiplayer público.
 
 ## Editor 0.1
-Documento, workspace e preview implementados em editor/. Consulte [EDITOR_API.md](EDITOR_API.md). Testes Lua 5.1/5.4 adicionados ao CI; resultado pendente. Próxima etapa: comandos especializados de edição e shell visual, sem fixar design unilateralmente.
+Documento, workspace e preview implementados em editor/. Consulte [EDITOR_API.md](EDITOR_API.md). Testes Lua 5.1/5.4 aprovados no CI 47936817294. Próxima etapa: comandos especializados de edição e shell visual, sem fixar design unilateralmente.
+
+## Editor 0.2
+Comandos de projeto/cenas/objetos/recursos e seleção independente implementados em editor/. Referências reescritas em renomeações e protegidas em exclusões; CI pendente. Próxima etapa: shell visual e integração de armazenamento/importação.

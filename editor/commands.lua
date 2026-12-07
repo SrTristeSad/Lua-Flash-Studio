@@ -1,0 +1,200 @@
+-- Explicit authoring operations. Every command is one validated undo entry.
+local Data=require("engine.game_data")
+local C={}
+local function copy(v) return Data.decode(Data.encode(v)) end
+local function id(v)
+  assert(type(v)=="string" and #v<=64 and v:match("^[A-Za-z0-9_%-]+$"),"invalid ID")
+  return v
+end
+local function record(t,k)
+  return assert(t[id(k)],"unknown ID: "..k)
+end
+local function vacant(t,k)
+  id(k);assert(t[k]==nil,"ID already exists: "..k)
+end
+local function scene(d,k) return record(d.scenes,k) end
+local function object(s,k)
+  id(k)
+  for i,o in ipairs(s.objects) do if o.id==k then return o,i end end
+  error("unknown object: "..k,0)
+end
+local function freeObject(s,k)
+  id(k)
+  for _,o in ipairs(s.objects) do assert(o.id~=k,"object ID already exists") end
+end
+local function rename(t,old,new)
+  local v=record(t,old)
+  if old==new then return false end
+  vacant(t,new);t[new]=v;t[old]=nil;return true
+end
+function C.setTitle(doc,title)
+  return doc:edit("Project title",function(d) d.title=title end)
+end
+function C.setEntry(doc,kind,name)
+  return doc:edit("Entry point",function(d) d.entry={kind=kind,id=name} end)
+end
+function C.addScene(doc,name)
+  return doc:edit("Add scene",function(d) vacant(d.scenes,name);d.scenes[name]={objects={}} end)
+end
+function C.duplicateScene(doc,source,name)
+  return doc:edit("Duplicate scene",function(d) vacant(d.scenes,name);d.scenes[name]=copy(scene(d,source)) end)
+end
+function C.renameScene(doc,old,new)
+  return doc:edit("Rename scene",function(d)
+    if rename(d.scenes,old,new) and d.entry.kind=="scene" and d.entry.id==old then d.entry.id=new end
+    -- Narrative minigame scene names refer to trusted game factories, not these scene IDs.
+  end)
+end
+function C.removeScene(doc,name)
+  return doc:edit("Remove scene",function(d)
+    scene(d,name);assert(d.entry.kind~="scene" or d.entry.id~=name,"cannot remove entry scene")
+    d.scenes[name]=nil
+  end)
+end
+function C.addObject(doc,sceneId,definition)
+  return doc:edit("Add object",function(d)
+    local s=scene(d,sceneId);freeObject(s,definition.id)
+    s.objects[#s.objects+1]=copy(definition)
+  end)
+end
+-- Stable topological order, preserving original order whenever possible.
+local function orderObjects(s)
+  local pending,ordered,seen={}, {}, {}
+  for _,o in ipairs(s.objects) do pending[#pending+1]=o end
+  while #pending>0 do
+    local nextPass={};local progress=false
+    for _,o in ipairs(pending) do
+      if not o.parent or seen[o.parent] then
+        ordered[#ordered+1]=o;seen[o.id]=true;progress=true
+      else nextPass[#nextPass+1]=o end
+    end
+    assert(progress,"cyclic or missing object parent");pending=nextPass
+  end
+  s.objects=ordered
+end
+function C.setParent(doc,sceneId,name,parent)
+  return doc:edit("Reparent object",function(d)
+    local s=scene(d,sceneId);local o=object(s,name)
+    if parent~=nil then object(s,parent) end
+    o.parent=parent;orderObjects(s)
+  end)
+end
+function C.setTransform(doc,sceneId,name,values)
+  return doc:edit("Edit transform",function(d)
+    local o=object(scene(d,sceneId),name)
+    o.transform=o.transform or {}
+    for k,v in pairs(copy(values)) do o.transform[k]=v end
+  end)
+end
+function C.setSprite(doc,sceneId,name,sprite)
+  return doc:edit("Edit sprite",function(d)
+    local o=object(scene(d,sceneId),name);o.sprite=sprite and copy(sprite) or nil
+  end)
+end
+function C.setEnabled(doc,sceneId,name,value)
+  return doc:edit("Object visibility",function(d)
+    assert(type(value)=="boolean","enabled must be boolean")
+    object(scene(d,sceneId),name).enabled=value
+  end)
+end
+local function rewriteObject(s,old,new)
+  for _,o in ipairs(s.objects) do if o.parent==old then o.parent=new end end
+  local cfg=s.config or {}
+  if cfg.bodies and cfg.bodies[old] then
+    cfg.bodies[new]=cfg.bodies[old];cfg.bodies[old]=nil
+  end
+  for _,list in ipairs({cfg.joints or {},cfg.collisions or {}}) do
+    for _,r in ipairs(list) do if r.a==old then r.a=new end;if r.b==old then r.b=new end end
+  end
+  for _,r in ipairs(s.logic and s.logic.rules or {}) do
+    for _,a in ipairs(r.actions) do if a.object==old then a.object=new end end
+  end
+end
+function C.renameObject(doc,sceneId,old,new)
+  return doc:edit("Rename object",function(d)
+    local s=scene(d,sceneId);local o=object(s,old)
+    if old~=new then freeObject(s,new);o.id=new;rewriteObject(s,old,new) end
+  end)
+end
+-- Copy one object, including its body (if present), but not children,
+-- joints, collision rules or visual event rules.
+function C.duplicateObject(doc,sceneId,source,name)
+  return doc:edit("Duplicate object",function(d)
+    local s=scene(d,sceneId);local o=copy(object(s,source));freeObject(s,name)
+    o.id=name;s.objects[#s.objects+1]=o
+    local bodies=s.config and s.config.bodies
+    if bodies and bodies[source] then bodies[name]=copy(bodies[source]) end
+  end)
+end
+function C.removeObject(doc,sceneId,name,subtree)
+  return doc:edit("Remove object",function(d)
+    local s=scene(d,sceneId);object(s,name)
+    local removing={[name]=true}
+    for _,o in ipairs(s.objects) do
+      if o.parent and removing[o.parent] then
+        assert(subtree==true,"object has children")
+        removing[o.id]=true
+      end
+    end
+    local kept={}
+    for _,o in ipairs(s.objects) do if not removing[o.id] then kept[#kept+1]=o end end
+    -- Do not silently remove gameplay dependencies. Validation rejects
+    -- dangling references in bodies, joints, collisions or logic.
+    s.objects=kept
+  end)
+end
+local function visitAssets(d,fn)
+  for _,a in pairs(d.animations) do fn(a,"asset") end
+  for _,m in pairs(d.maps) do fn(m,"atlas") end
+  for _,s in pairs(d.scenes) do
+    for _,o in ipairs(s.objects) do if o.sprite then fn(o.sprite,"asset") end end
+  end
+  local cat=d.catalog or {}
+  local function visual(v)
+    if v.rig then
+      for _,p in ipairs(v.rig.parts or {}) do fn(p,"asset") end
+      for _,m in ipairs(v.rig.meshes or {}) do fn(m,"asset") end
+    else fn(v,"asset") end
+  end
+  for _,v in pairs(cat.backgrounds or {}) do visual(v) end
+  for _,c in pairs(cat.characters or {}) do for _,v in pairs(c.expressions) do visual(v) end end
+  for _,n in pairs(d.story and d.story.nodes or {}) do
+    for _,k in ipairs({"music","voice","effect"}) do
+      local a=n.audio and n.audio[k]
+      if type(a)=="table" then fn(a,"asset") end
+    end
+  end
+end
+function C.assetReferences(doc,name)
+  local d=doc:definition();record(d.assets,name)
+  local count=0
+  visitAssets(d,function(t,k) if t[k]==name then count=count+1 end end)
+  return count
+end
+-- Register metadata for an existing file. File selection, decoding and
+-- copying belong to the import adapter, not document commands.
+function C.addAsset(doc,name,definition)
+  return doc:edit("Register asset",function(d)
+    vacant(d.assets,name);d.assets[name]=copy(definition)
+  end)
+end
+function C.renameAsset(doc,old,new)
+  return doc:edit("Rename asset ID",function(d)
+    if rename(d.assets,old,new) then
+      visitAssets(d,function(t,k) if t[k]==old then t[k]=new end end)
+    end
+  end)
+end
+function C.removeAsset(doc,name)
+  return doc:edit("Unregister asset",function(d)
+    record(d.assets,name)
+    visitAssets(d,function(t,k) assert(t[k]~=name,"asset is referenced") end)
+    d.assets[name]=nil
+  end)
+end
+function C.replaceAsset(doc,name,definition)
+  return doc:edit("Replace asset metadata",function(d)
+    record(d.assets,name);d.assets[name]=copy(definition)
+  end)
+end
+return C
