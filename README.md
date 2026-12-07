@@ -61,7 +61,7 @@ Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/n
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
 
-## Editor 0.7 — edição narrativa
+## Editor 0.8 — composição reutilizável
 
 Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Interface gráfica provisória; o núcleo validado permanece na branch core-1.0-rc1.
 
@@ -76,3 +76,5 @@ Palco: G/R/S move/rotate/scale, roda para zoom, botão do meio para pan, Snap pa
 Inspetor rolável com propriedades de sprite e física; aba Anim cria clips de atlas por sequência de frames, FPS e loop. Botão Anim no palco reproduz sprites sem simular física ou eventos. Timeline visual ainda pendente.
 
 Aba Story cria nós e navega por links; inspetor edita diálogos, escolhas, condições, atores, fundos, áudio e minigames por fábrica registrada. Play executa o runtime real. Grafo livre e composição visual ainda pendentes.
+
+Aba Objects: + Instance referencia cena visual reutilizável. Editar a fonte atualiza instâncias em nova construção; estado independente. [Arquitetura](docs/COMPOSITION.md). Core RC1 preservado em branch; main estende o manifesto de forma retrocompatível para arquivos antigos.

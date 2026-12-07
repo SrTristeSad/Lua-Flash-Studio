@@ -36,4 +36,7 @@ Ferramentas de palco, zoom/pan, snap, seleção por retângulo de sprite, rotaç
 Inspetor rolável, propriedades de sprite, corpos físicos, dimensões/gravidade de cena, editor textual de clips por atlas e reprodução de sprite no palco. CI aprovado 47940439354; próxima etapa: ferramentas narrativas e edição gráfica de frames/timeline.
 
 ## Editor 0.7
-Comandos narrativos, navegador de conexões e inspetor de nós, escolhas, ramificações, catálogos, atores, áudio e minigames por fábrica. CI pendente. Próxima etapa: composição visual de cenas narrativas e grafo ampliado.
+Comandos narrativos, navegador de conexões e inspetor de nós, escolhas, ramificações, catálogos, atores, áudio e minigames por fábrica. CI aprovado 47941218671. Prioridade reformulada: composição reutilizável antes de ampliar grafo narrativo.
+
+## Editor 0.8 — composição
+Instâncias visuais de cenas reutilizáveis, integração editor/runtime, limites e validação. [Arquitetura e limitações](COMPOSITION.md). CI pendente. Próximo: host de atividades independentes e sinais, depois WebView opcional.

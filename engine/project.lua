@@ -1,6 +1,7 @@
 -- Versioned project manifest. Data only: no load(), require from paths, or factories.
 local Data=require("engine.game_data")
 local Scene=require("engine.scene")
+local Composition=require("engine.composition")
 local Tilemap=require("engine.tilemap")
 local Narrative=require("engine.narrative")
 local Animation=require("engine.sprite_animation")
@@ -84,10 +85,9 @@ function Project:scene(name)
   local d=assert(self.manifest.scenes[id(name)],"unknown scene")
   fields(d,{objects=true,logic=true,config=true})
   local scene=Scene.new(name)
-  for _,o in ipairs(array(d.objects,2048)) do
-    fields(o,{id=true,parent=true,enabled=true,transform=true,sprite=true})
+  for _,o in ipairs(Composition.expand(self.manifest.scenes,name)) do
     boolean(o.enabled)
-    local object=scene:add(id(o.id),o.parent and id(o.parent))
+    local object=scene:add(o.id,o.parent)
     object.enabled=o.enabled~=false
     if o.transform then
       transform(o.transform)

@@ -1,5 +1,6 @@
 -- Static editor renderer: reuse validated scene and Core renderer.
 local Project=require("engine.project")
+local Composition=require("engine.composition")
 local Resources=require("engine.resources")
 local Renderer=require("engine.renderer")
 local Camera=require("engine.camera")
@@ -37,7 +38,7 @@ function View:hit(wx,wy)
     if image then
       local w,h=image:getDimensions()
       if s.frameWidth then w,h=s.frameWidth,s.frameHeight end
-      if Tools.spriteHit(T.world(self.scene,e.object),s,w,h,wx,wy) then return e.object.id end
+      if Tools.spriteHit(T.world(self.scene,e.object),s,w,h,wx,wy) then return Composition.owner(e.object.id) end
     end
   end
 end

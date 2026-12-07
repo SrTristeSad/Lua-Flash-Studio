@@ -41,13 +41,17 @@ function C.duplicateScene(doc,source,name)
 end
 function C.renameScene(doc,old,new)
   return doc:edit("Rename scene",function(d)
-    if rename(d.scenes,old,new) and d.entry.kind=="scene" and d.entry.id==old then d.entry.id=new end
+    if rename(d.scenes,old,new) then
+      if d.entry.kind=="scene" and d.entry.id==old then d.entry.id=new end
+      for _,s in pairs(d.scenes) do for _,o in ipairs(s.objects) do if o.instance==old then o.instance=new end end end
+    end
     -- Narrative minigame scene names refer to trusted game factories, not these scene IDs.
   end)
 end
 function C.removeScene(doc,name)
   return doc:edit("Remove scene",function(d)
     scene(d,name);assert(d.entry.kind~="scene" or d.entry.id~=name,"cannot remove entry scene")
+    for _,s in pairs(d.scenes) do for _,o in ipairs(s.objects) do assert(o.instance~=name,"scene is instanced") end end
     d.scenes[name]=nil
   end)
 end
@@ -266,6 +270,19 @@ function C.patchBody(doc,sceneId,name,values)
     local s=scene(d,sceneId)
     local body=assert(s.config and s.config.bodies and s.config.bodies[name],"object has no body")
     for k,v in pairs(copy(values)) do body[k]=v end
+  end)
+end
+function C.addSceneInstance(doc,sceneId,name,source,parent)
+  return doc:edit("Add scene instance",function(d)
+    local s=scene(d,sceneId);scene(d,source);freeObject(s,name)
+    s.objects[#s.objects+1]={id=name,instance=source,parent=parent,transform={x=0,y=0}}
+  end)
+end
+function C.setSceneInstance(doc,sceneId,name,source)
+  return doc:edit("Change scene instance",function(d)
+    local o=object(scene(d,sceneId),name)
+    assert(o.instance,"object is not an instance")
+    scene(d,source);o.instance=source
   end)
 end
 for k,v in pairs(require("editor.story_commands")) do

@@ -61,7 +61,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.7  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.8  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -83,8 +83,17 @@ function Shell:_browser(r)
     self:_prompt("Node ID","node",function(id)if self.c:command("addNode",id) then self.c:select("node",id) end end)
   end end
   if add then self:_button(rect(r.x+6,r.y+32,r.w-12,26),self.tab=="asset" and "Import (drop file)" or "+ Add",add) end
+  local extra=self.tab=="object" and self.c.sceneId~=nil
+  if extra then self:_button(rect(r.x+6,r.y+62,r.w-12,26),"+ Instance",function()
+    self:_prompt("Source scene ID","",function(source)
+      self:_prompt("Instance ID","instance",function(name)
+        local scene=self.c.sceneId
+        if self.c:command("addSceneInstance",scene,name,source) then self.c:select("object",name,scene) end
+      end)
+    end)
+  end) end
   local rows=self.c:rows(self.tab)
-  local top=r.y+64
+  local top=r.y+(extra and 94 or 64)
   local count=math.max(0,math.floor((r.y+r.h-top)/24))
   self.offset=math.max(0,math.min(self.offset,math.max(0,#rows-count)))
   self.g.setScissor(r.x,top,r.w,math.max(0,r.y+r.h-top))
@@ -129,9 +138,16 @@ function Shell:_inspector(r)
       end)
     end
     button(o.enabled==false and "Enable" or "Disable",function()self.c:command("setEnabled",s.scene,s.id,o.enabled==false)end)
-    button("Sprite",function() self:_prompt("Image/atlas asset ID (empty removes)",o.sprite and o.sprite.asset or "",function(id)
-      self.c:command("setSprite",s.scene,s.id,id~="" and {asset=id} or nil)
-    end)end)
+    if o.instance then
+      button("Instance: "..o.instance,function()
+        self:_prompt("Source scene ID",o.instance,function(v)self.c:command("setSceneInstance",s.scene,s.id,v)end)
+      end)
+      button("Edit source scene",function()self.c:select("scene",o.instance);self:_setTab("object")end)
+    else
+      button("Sprite",function() self:_prompt("Image/atlas asset ID (empty removes)",o.sprite and o.sprite.asset or "",function(id)
+        self.c:command("setSprite",s.scene,s.id,id~="" and {asset=id} or nil)
+      end)end)
+    end
     button("Parent",function()self:_prompt("Parent ID (empty = root)",o.parent or "",function(v)
       self.c:command("setParent",s.scene,s.id,v~="" and v or nil)
     end)end)
