@@ -1,4 +1,4 @@
-# Core 0.4 — arquitetura experimental
+# Core 0.5 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -34,9 +34,17 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Demo responsiva com toque e arte procedural provisória; escolhas da demo são duas por tela. O editor visual ainda não existe.
 - Ao redimensionar a janela durante uma fala, a paginação e a revelação daquela fala reiniciam. O save mantém o nó, não a posição da digitação ou a transição em curso.
 
+## Recursos narrativos 0.5
+- Mixer com canais master, music, voice e effects, controle de volume e limite de 16 efeitos simultâneos. O adaptador fornece Sources; a demo usa um efeito gerado, sem faixas ou dublagem reais.
+- Playback manual, auto, skipSeen e skipAll. Auto aguarda conclusão da página e ausência de voz; skip não seleciona escolhas. A demo expõe auto e skipSeen. Após carregar, falas lidas são reconstruídas do histórico limitado a 200 nós; não há registro permanente de leitura entre partidas.
+- Histórico de falas e escolhas derivado do grafo e do histórico existente; traduções acompanham o idioma selecionado.
+- Catálogo de tradução com chaves estáveis e fallback, sem avaliação de expressões; tema configurável por dados. A demo oferece PT/EN, com controles básicos e tema fixo; editor de temas e tradução ainda não existem.
+- Slots numerados com cópia anterior validada e recuperação de backup. Formato LUAFNOVEL 1 preservado. Sem garantia de atomicidade. O antigo slot demo permanece no disco mas não é migrado automaticamente.
+- Escopo local/global de variáveis fica para a etapa de capítulos e chamadas de sub-histórias; nesta versão as variáveis continuam no mapa único da história.
+
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
-2. Narrativa: variáveis locais, histórico visual, localização, temas de diálogo e recuperação de saves.
+2. Narrativa: escopos locais/globais, capítulos, chamadas de sub-histórias, editor de temas e importador de traduções.
 3. Física Box2D, câmera, tilemaps, partículas, iluminação, áudio e navegação.
 4. Animação por esqueletos, rigging e deformação de malhas; integração com timeline e estados.
 5. Eventos visuais, scripts opcionais com fronteiras de confiança, editor desktop/mobile, exportadores.

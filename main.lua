@@ -3,7 +3,11 @@ local Narrative=require("engine.narrative")
 local Camera=require("engine.camera")
 local Input=require("engine.input")
 local Session=require("engine.story_session")
-local Save=require("engine.story_save")
+local Slots=require("engine.save_slots")
+local Audio=require("engine.audio")
+local Locale=require("engine.localization")
+local Playback=require("engine.novel_playback")
+local Theme=require("engine.novel_theme")
 local Resources=require("engine.resources")
 local Renderer=require("engine.renderer")
 local Stage=require("engine.novel_stage")
@@ -11,13 +15,25 @@ local Dialogue=require("engine.dialogue")
 local Assets=require("examples.novel_assets")
 local engine,story,camera,input,session,stage,renderer,dialogue,font,layout
 local message=""
+local playback,locale,theme,audio,slots
+local slot=1
+local showHistory=false
+local historyOffset=0
+local syncedRevision
+local function tr(key,literal) return locale:text(key,literal) end
 local function view(expression,x,background)
   return {background=background or "room",actors={{id="sofia",expression=expression,x=x or .5,y=.8,height=.68}},duration=.35}
 end
 local function sync(immediate)
   local n=story:node()
   stage:setView(n.view or {},immediate)
-  dialogue:setText(n.text or "",function(text,width)
+  if syncedRevision~=story.revision then
+    syncedRevision=story.revision
+    audio:stop("voice")
+    if n.kind=="say" then audio:play("effects","tap",{volume=.18}) end
+  end
+  playback:resetTimer()
+  dialogue:setText(locale:line(n),function(text,width)
     local _,lines=font:getWrap(text,width);return lines
   end,layout.bodyW,layout.maxLines)
 end
@@ -29,23 +45,39 @@ local function resize(w,h)
   layout=Dialogue.layout(w,h,font:getHeight())
 end
 function love.load()
-  love.window.setTitle("Lua-Flash Studio | Core 0.4")
+  love.window.setTitle("Lua-Flash Studio | Core 0.5")
   engine=Core.new();input=Input.new()
   engine:scene("intro");engine:scene("challenge");engine:load("intro")
   local resources=Resources.new(love.graphics)
   stage=Stage.new(resources,Assets.register(resources,love.graphics,love.image))
   renderer=Renderer.new(love.graphics,resources)
-  dialogue=Dialogue.new(45)
+  theme=Theme.new()
+  dialogue=Dialogue.new(theme.speed)
+  locale=Locale.new({
+    pt={intro="Olá! Quer criar uma história?",talk="Conversar",leave="Sair",yes="Vamos experimentar um desafio no jardim!",win="Você venceu!",lose="Tente novamente outro dia.",bye="Até logo!",save="Salvar",load="Carregar",history="Histórico",close="Fechar",choice="Escolha",challenge="Minijogo demonstrativo",victory="Vitória",defeat="Derrota",finish="Fim da demonstração.",reveal="Toque para revelar",next="Continuar >",saved="Progresso salvo.",loaded="Progresso carregado.",recovered="Backup recuperado.",failed="Falha ao salvar.",missing="Save inválido ou inexistente."},
+    en={intro="Hello! Want to create a story?",talk="Talk",leave="Leave",yes="Let's try a challenge in the garden!",win="You won!",lose="Try again another day.",bye="See you!",save="Save",load="Load",history="History",close="Close",choice="Choose",challenge="Demo minigame",victory="Win",defeat="Lose",finish="End of demo.",reveal="Tap to reveal",next="Continue >",saved="Progress saved.",loaded="Progress loaded.",recovered="Backup recovered.",failed="Save failed.",missing="Invalid or missing save."}
+  },"pt","pt")
+  playback=Playback.new(1.2)
+  -- A quiet original generated notification sound; real files use the same mixer API.
+  local sound=love.sound.newSoundData(1102,22050,16,1)
+  for i=0,sound:getSampleCount()-1 do
+    sound:setSample(i,math.sin(2*math.pi*660*i/22050)*.2*(1-i/sound:getSampleCount()))
+  end
+  audio=Audio.new(function(id)
+    assert(id=="tap","unknown demo audio asset")
+    return love.audio.newSource(sound)
+  end)
+  slots=Slots.new(love.filesystem,"demo-v1",3)
   story=Narrative.new({
-    intro={kind="say",speaker="Sofia",text="Olá! Quer criar uma história?",next="choice",view=view("default")},
-    choice={kind="choice",options={{text="Conversar",next="yes",set={affinity=10}},{text="Sair",next="no"}},view=view("default")},
-    yes={kind="say",speaker="Sofia",text="Vamos experimentar um desafio no jardim!",next="check",view=view("animated",.65,"garden")},
+    intro={kind="say",speaker="Sofia",text="Olá! Quer criar uma história?",textKey="intro",next="choice",view=view("default")},
+    choice={kind="choice",options={{text="Conversar",textKey="talk",next="yes",set={affinity=10}},{text="Sair",textKey="leave",next="no"}},view=view("default")},
+    yes={kind="say",speaker="Sofia",text="Vamos experimentar um desafio no jardim!",textKey="yes",next="check",view=view("animated",.65,"garden")},
     check={kind="branch",when={var="affinity",op="ge",value=10},yes="challenge",no="no"},
     challenge={kind="minigame",scene="challenge",resultVar="won",next="result"},
     result={kind="branch",when={var="won",op="eq",value=true},yes="win",no="lose"},
-    win={kind="say",speaker="Sofia",text="Você venceu!",next="finish",view=view("default",.35,"garden")},
-    lose={kind="say",speaker="Sofia",text="Tente novamente outro dia.",next="finish",view=view("serious",.65,"garden")},
-    no={kind="say",speaker="Sofia",text="Até logo!",next="finish",view=view("serious")},
+    win={kind="say",speaker="Sofia",text="Você venceu!",textKey="win",next="finish",view=view("default",.35,"garden")},
+    lose={kind="say",speaker="Sofia",text="Tente novamente outro dia.",textKey="lose",next="finish",view=view("serious",.65,"garden")},
+    no={kind="say",speaker="Sofia",text="Até logo!",textKey="bye",next="finish",view=view("serious")},
     finish={kind="end",view={background="room",actors={}}}
   },"intro",{affinity=0})
   session=Session.new(engine,story)
@@ -72,44 +104,82 @@ local function selectOption(i)
   end
 end
 local function nextLine()
-  if not session.active and story:node().kind=="say" and dialogue:advance() then
-    story:advance();settle()
-  end
+  if not session.active and not showHistory and playback:advance(story,dialogue) then settle() end
 end
 local function save()
   if session.active then return end
-  local ok=Save.write(love.filesystem,"demo","demo-v1",story)
-  message=ok and "Progresso salvo." or "Falha ao salvar."
+  local ok=slots:write(slot,story)
+  message=ok and tr("saved") or tr("failed")
 end
 local function load()
   if session.active then return end
-  local ok=Save.load(love.filesystem,"demo","demo-v1",story)
-  message=ok and "Progresso carregado." or "Save inválido ou inexistente."
-  if ok then settle(true) end
+  local ok,backup=slots:load(slot,story)
+  message=ok and tr(backup and "recovered" or "loaded") or tr("missing")
+  if ok then playback:restoreSeen(story);playback:setMode("manual");syncedRevision=nil;settle(true) end
 end
-function love.update(dt) engine:update(dt);stage:update(dt);dialogue:update(dt) end
+local function toggleAuto() playback:setMode(playback.mode=="auto" and "manual" or "auto") end
+local function toggleSkip() playback:setMode(playback.mode=="skipSeen" and "manual" or "skipSeen") end
+local function toggleLanguage()
+  locale:setLanguage(locale.language=="pt" and "en" or "pt");message="";sync(true)
+end
+local function toggleHistory()
+  showHistory=not showHistory;historyOffset=0;playback:resetTimer()
+end
+function love.update(dt)
+  engine:update(dt);stage:update(dt);audio:update()
+  if not showHistory and not session.active then
+    dialogue:update(dt)
+    if playback:update(dt,story,dialogue,audio:isPlaying("voice")) then settle() end
+  end
+end
 function love.keypressed(key)
   if not input:key(key,true) then return end
+  if key=="h" then toggleHistory();return end
+  if showHistory then
+    if key=="up" then historyOffset=math.min(historyOffset+1,math.max(0,#playback:history(story,locale)-1))
+    elseif key=="down" then historyOffset=math.max(0,historyOffset-1)
+    elseif key=="escape" then toggleHistory() end
+    return
+  end
   if key=="space" or key=="return" then nextLine()
   elseif key=="1" or key=="2" then selectOption(tonumber(key))
   elseif key=="f5" then save()
-  elseif key=="f9" then load() end
+  elseif key=="f9" then load()
+  elseif key=="a" then toggleAuto()
+  elseif key=="s" then toggleSkip()
+  elseif key=="l" then toggleLanguage()
+  elseif key=="tab" then slot=slot%3+1 end
 end
-local function buttonRects()
+local function controls()
   local w=love.graphics.getWidth()
-  local bw=math.min(130,(w-24)/2)
-  return {x=8,y=8,w=bw,h=36},{x=16+bw,y=8,w=bw,h=36}
+  local labels={
+    {tr("save"),save},{tr("load"),load},{"Slot "..slot,function() slot=slot%3+1 end},
+    {"Auto "..(playback.mode=="auto" and "ON" or "OFF"),toggleAuto},
+    {"Skip "..(playback.mode=="skipSeen" and "ON" or "OFF"),toggleSkip},
+    {tr("history"),toggleHistory},{locale.language:upper(),toggleLanguage}
+  }
+  local cols=w<600 and 4 or 7
+  local bw=(w-16-(cols-1)*4)/cols
+  local out={}
+  for i,v in ipairs(labels) do
+    if not session.active or i>=6 then
+      out[#out+1]={x=8+((i-1)%cols)*(bw+4),y=8+math.floor((i-1)/cols)*36,w=bw,h=32,text=v[1],action=v[2]}
+    end
+  end
+  return out
 end
 local function inside(r,x,y)
   return x>=r.x and x<r.x+r.w and y>=r.y and y<r.y+r.h
 end
 local function drawButton(r,text)
-  love.graphics.setColor(.11,.09,.18,.94);love.graphics.rectangle("fill",r.x,r.y,r.w,r.h,6,6)
-  love.graphics.setColor(1,1,1);love.graphics.printf(text,r.x,r.y+(r.h-font:getHeight())/2,r.w,"center")
+  love.graphics.setColor(theme.button);love.graphics.rectangle("fill",r.x,r.y,r.w,r.h,6,6)
+  love.graphics.setColor(theme.text);love.graphics.printf(text,r.x,r.y+(r.h-font:getHeight())/2,r.w,"center")
 end
 local function choices()
-  if session.active then return {{text="Vitória"},{text="Derrota"}} end
-  return story:options()
+  if session.active then return {{text=tr("victory")},{text=tr("defeat")}} end
+  local list=story:options()
+  for _,o in ipairs(list) do local original=story:node().options[o.index];o.text=locale:text(original.textKey,o.text) end
+  return list
 end
 local function choiceRect(i)
   local l=layout
@@ -120,29 +190,51 @@ function love.draw()
   love.graphics.clear(.10,.08,.16)
   renderer:draw(stage.scene,camera,w,h)
   love.graphics.setFont(font)
-  local s,l=buttonRects()
-  if not session.active then drawButton(s,"Salvar");drawButton(l,"Carregar") end
-  love.graphics.setColor(1,1,1);love.graphics.printf(message,8,50,w-16,"center")
+  for _,r in ipairs(controls()) do drawButton(r,r.text) end
+  love.graphics.setColor(theme.text);love.graphics.printf(message,8,w<600 and 82 or 46,w-16,"center")
   local p=layout
-  love.graphics.setColor(.10,.08,.17,.94);love.graphics.rectangle("fill",p.x,p.y,p.w,p.h,12,12)
+  love.graphics.setColor(theme.panel);love.graphics.rectangle("fill",p.x,p.y,p.w,p.h,theme.radius,theme.radius)
   local n=story:node()
-  love.graphics.setColor(.85,.75,1)
-  local title=session.active and "Minijogo demonstrativo" or (n.speaker or (n.kind=="choice" and "Escolha" or "Lua-Flash"))
+  love.graphics.setColor(theme.speaker)
+  local title=session.active and tr("challenge") or (n.speaker and locale:speaker(n) or (n.kind=="choice" and tr("choice") or "Lua-Flash"))
   love.graphics.printf(title,p.bodyX,p.y+p.pad,p.bodyW)
-  love.graphics.setColor(1,1,1)
+  love.graphics.setColor(theme.text)
   if session.active or n.kind=="choice" then
     for i,v in ipairs(choices()) do drawButton(choiceRect(i),i..". "..v.text) end
   elseif n.kind=="say" then
     love.graphics.printf(dialogue:visible(),p.bodyX,p.bodyY,p.bodyW)
-    love.graphics.printf(dialogue:complete() and "Continuar  >" or "Toque para revelar",p.bodyX,p.y+p.h-p.pad-p.line,p.bodyW,"right")
-  else love.graphics.printf("Fim da demonstração.",p.bodyX,p.bodyY,p.bodyW) end
+    love.graphics.printf(dialogue:complete() and tr("next") or tr("reveal"),p.bodyX,p.y+p.h-p.pad-p.line,p.bodyW,"right")
+  else love.graphics.printf(tr("finish"),p.bodyX,p.bodyY,p.bodyW) end
+  if showHistory then
+    love.graphics.setColor(theme.panel);love.graphics.rectangle("fill",8,8,w-16,h-16,8,8)
+    drawButton({x=16,y=16,w=w-32,h=36},tr("close"))
+    local list=playback:history(story,locale)
+    local y=64
+    for i=#list-historyOffset,1,-1 do
+      local entry=list[i]
+      local text=(entry.speaker~="" and entry.speaker..": " or "")..entry.text
+      local _,lines=font:getWrap(text,w-40)
+      local height=#lines*(font:getHeight()+2)+10
+      if y+height>h-58 then break end
+      love.graphics.setColor(theme.text);love.graphics.printf(text,20,y,w-40)
+      y=y+height
+    end
+    drawButton({x=16,y=h-48,w=(w-40)/2,h=32},"<")
+    drawButton({x=24+(w-40)/2,y=h-48,w=(w-40)/2,h=32},">")
+  end
 end
 local function pointer(source,id,x,y)
   local w,h=love.graphics.getDimensions()
   input:pointer(source,id,"down",x,y,camera,w,h)
-  local s,l=buttonRects()
-  if not session.active and inside(s,x,y) then save();return end
-  if not session.active and inside(l,x,y) then load();return end
+  if showHistory then
+    if y>=16 and y<52 then toggleHistory()
+    elseif y>=h-48 and y<h-16 then
+      if x<w/2 then historyOffset=math.min(historyOffset+1,math.max(0,#playback:history(story,locale)-1))
+      else historyOffset=math.max(0,historyOffset-1) end
+    end
+    return
+  end
+  for _,r in ipairs(controls()) do if inside(r,x,y) then r.action();return end end
   if session.active or story:node().kind=="choice" then
     for i in ipairs(choices()) do if inside(choiceRect(i),x,y) then selectOption(i);return end end
   elseif inside(layout,x,y) then nextLine() end

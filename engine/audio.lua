@@ -1,0 +1,65 @@
+-- Small mixer with independent music, voice and effects channels.
+-- Factory receives a registered asset ID and a streaming/static hint.
+local Audio={}
+Audio.__index=Audio
+local function volume(v)
+  assert(type(v)=="number" and v>=0 and v<=1,"invalid volume")
+  return v
+end
+function Audio.new(factory)
+  assert(type(factory)=="function")
+  return setmetatable({factory=factory,master=1,channels={music=1,voice=1,effects=1},tracks={},maxEffects=16},Audio)
+end
+function Audio:_apply(track)
+  track.source:setVolume(self.master*self.channels[track.channel]*track.gain)
+end
+function Audio:setVolume(channel,gain)
+  volume(gain)
+  if channel=="master" then self.master=gain
+  else assert(self.channels[channel]~=nil,"unknown channel");self.channels[channel]=gain end
+  for _,track in ipairs(self.tracks) do self:_apply(track) end
+end
+function Audio:stop(channel)
+  assert(self.channels[channel]~=nil,"unknown channel")
+  for i=#self.tracks,1,-1 do
+    if self.tracks[i].channel==channel then self.tracks[i].source:stop();table.remove(self.tracks,i) end
+  end
+end
+function Audio:update()
+  for i=#self.tracks,1,-1 do
+    if not self.tracks[i].source:isPlaying() then table.remove(self.tracks,i) end
+  end
+end
+function Audio:play(channel,id,options)
+  assert(self.channels[channel]~=nil and type(id)=="string" and id~="","invalid audio request")
+  options=options or {}
+  local gain=volume(options.volume or 1)
+  self:update()
+  if channel=="music" and not options.restart then
+    for _,t in ipairs(self.tracks) do
+      if t.channel==channel and t.id==id then return t.source end
+    end
+  end
+  local source=self.factory(id,channel=="music" and "stream" or "static")
+  assert(source,"unknown audio asset")
+  local track={channel=channel,id=id,source=source,gain=gain}
+  source:setLooping(channel=="music" and options.loop~=false)
+  self:_apply(track)
+  if channel~="effects" then self:stop(channel)
+  else
+    local count,first=0,nil
+    for i,t in ipairs(self.tracks) do if t.channel==channel then count=count+1;first=first or i end end
+    if count>=self.maxEffects then self.tracks[first].source:stop();table.remove(self.tracks,first) end
+  end
+  source:play();self.tracks[#self.tracks+1]=track
+  return source
+end
+function Audio:isPlaying(channel)
+  for _,t in ipairs(self.tracks) do if t.channel==channel and t.source:isPlaying() then return true end end
+  return false
+end
+function Audio:stopAll()
+  for _,t in ipairs(self.tracks) do t.source:stop() end
+  self.tracks={}
+end
+return Audio
