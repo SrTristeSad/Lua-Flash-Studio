@@ -35,7 +35,7 @@ end
 function Shell:_prompt(label,value,apply,multiline)
   self.modal={label=label,value=tostring(value or ""),apply=apply,multiline=multiline==true}
 end
-function Shell:_setTab(tab) self.tab=tab;self.offset=0;self.storyDrag=nil;self.storyPicker=nil;if tab~="node" then self.storyStage:clear() end end
+function Shell:_setTab(tab) self.tab=tab;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
     self.c:create(id,id,kind);self:_setTab(kind=="scene" and "scene" or "node")
@@ -535,13 +535,14 @@ function Shell:_viewport(r)
   local x1,y1=Tools.world(view,clip.x+clip.w,clip.y+clip.h)
   for x=math.max(0,math.ceil(x0/step)*step),math.min(w,x1),step do self.g.line(view.x+x*scale,view.y,view.x+x*scale,view.y+view.h) end
   for y=math.max(0,math.ceil(y0/step)*step),math.min(h,y1),step do self.g.line(view.x,view.y+y*scale,view.x+view.w,view.y+y*scale) end
-  local rendered,reason=pcall(self.stageView.draw,self.stageView,self.c,self.g,view,w,h)
+  local drag=self.drag
+  if drag and (drag.doc~=self.c:document() or drag.revision~=drag.doc.revision or drag.scene~=self.c.sceneId) then self.drag=nil;drag=nil end
+  local rendered,reason=pcall(self.stageView.draw,self.stageView,self.c,self.g,view,w,h,drag)
   if not rendered then self.c.status="Viewport: "..tostring(reason) end
   self.g.setScissor(clip.x,clip.y,clip.w,clip.h)
-  local objects=self.c:worldObjects()
+  local objects=self.c:worldObjects(drag)
   for _,o in ipairs(objects) do
     local x,y=view.x+o.matrix.tx*scale,view.y+o.matrix.ty*scale
-    if self.drag and self.drag.id==o.id and self.drag.mode=="move" then x=self.drag.previewX or x;y=self.drag.previewY or y end
     local selected=self.c.selection.kind=="object" and self.c.selection.id==o.id
     self.g.setColor(colors[selected and "accent" or o.enabled and "muted" or "button"])
     self.g.rectangle("line",x-8,y-8,16,16);self.g.line(x-12,y,x+12,y);self.g.line(x,y-12,x,y+12)
@@ -697,15 +698,7 @@ function Shell:pointer(phase,x,y,button)
     local drag=self.storyDrag;self.storyDrag=nil;self.storyStage:commit(self.c,drag,x,y)
   elseif self.drag and v and phase=="move" then
     local d=self.drag;local wx,wy=Tools.world(v,x,y)
-    local values=Tools.change(d,wx,wy,self.snap)
-    if values and values.x then
-      local px,py=values.x,values.y
-      if d.parent then
-        px=d.parent.a*values.x+d.parent.c*values.y+d.parent.tx
-        py=d.parent.b*values.x+d.parent.d*values.y+d.parent.ty
-      end
-      d.previewX=v.x+px*v.scale;d.previewY=v.y+py*v.scale
-    end
+    d.values=Tools.change(d,wx,wy,self.snap)
   elseif self.drag and phase=="up" then
     local d=self.drag;self.drag=nil
     if v and self.c:document()==d.doc and d.doc.revision==d.revision and self.c.sceneId==d.scene then

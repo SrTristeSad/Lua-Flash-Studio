@@ -10,7 +10,7 @@ local Tools=require("editor.stage_tools")
 local View={}
 View.__index=View
 function View.new() return setmetatable({},View) end
-function View:draw(controller,g,v,w,h)
+function View:draw(controller,g,v,w,h,gesture)
   local doc=controller:document();local root=controller.workspace.storage.root
   if self.doc~=doc or self.revision~=doc.revision or self.sceneId~=controller.sceneId or self.root~=root then
     self.doc=doc;self.revision=doc.revision;self.sceneId=controller.sceneId;self.root=root
@@ -27,7 +27,13 @@ function View:draw(controller,g,v,w,h)
   camera.x=(clip.x+clip.w/2-v.x)/v.scale
   camera.y=(clip.y+clip.h/2-v.y)/v.scale
   function camera:viewport() return clip.x,clip.y,v.scale end
-  self.renderer:draw(self.scene,camera,clip.w,clip.h)
+  local object=gesture and gesture.values and self.scene.objects[gesture.id]
+  local t=object and object.components.transform
+  local original={}
+  if t then for k,value in pairs(gesture.values) do original[k]=t[k];t[k]=value end end
+  local ok,err=pcall(self.renderer.draw,self.renderer,self.scene,camera,clip.w,clip.h)
+  if t then for k in pairs(gesture.values) do t[k]=original[k] end end
+  if not ok then error(err,0) end
 end
 function View:hit(wx,wy)
   if not self.renderer or not self.scene then return nil end

@@ -80,3 +80,5 @@ Aba Story cria nós e navega por links; inspetor edita diálogos, escolhas, cond
 Aba Objects: + Instance referencia cena visual reutilizável. Editar a fonte atualiza instâncias em nova construção; estado independente. [Arquitetura](docs/COMPOSITION.md). Core RC1 preservado em branch; main estende o manifesto de forma retrocompatível para arquivos antigos.
 
 Na aba Story: Stage mostra cenário e atores reais, Background e + Character escolhem imagens importadas, arrastar reposiciona atores, + Dialogue insere falas, + 2 Routes transforma um final em duas escolhas, Links navega destinos. Animate reproduz animações no palco. O editor 2D continua disponível; grafo livre, timeline e atividades opcionais ainda pendentes.
+
+No editor 2D, movimento, rotação e escala têm prévia visual durante o arraste; a transação de undo continua única ao soltar, Escape cancela.
