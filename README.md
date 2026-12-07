@@ -61,7 +61,7 @@ Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/n
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
 
-## Editor 0.5 — ferramentas do palco
+## Editor 0.6 — componentes e animações de sprites
 
 Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Interface gráfica provisória; o núcleo validado permanece na branch core-1.0-rc1.
 
@@ -72,3 +72,5 @@ Execute `love . --editor` para abrir o primeiro shell desktop. Crie/abra/salve u
 Projetos locais separados por ID; Open solicita ID. Arraste imagens/áudios na janela para importar e atribua imagem/atlas pelo botão Sprite do inspetor. Viewport mostra sprites estáticos e origens. Preview usa recursos do projeto. Importação exclusiva em um único processo, sem escrita atômica; arquivos antigos preservados.
 
 Palco: G/R/S move/rotate/scale, roda para zoom, botão do meio para pan, Snap para grade, Fit para restaurar. Importação de imagens permite definir tamanho de frame de atlas. Transformações são aplicadas ao soltar.
+
+Inspetor rolável com propriedades de sprite e física; aba Anim cria clips de atlas por sequência de frames, FPS e loop. Botão Anim no palco reproduz sprites sem simular física ou eventos. Timeline visual ainda pendente.

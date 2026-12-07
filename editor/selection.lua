@@ -8,6 +8,7 @@ function Selection:clear() self.kind=nil;self.scene=nil;self.id=nil end
 local function exists(d,kind,name,scene)
   if kind=="scene" then return d.scenes[name]~=nil end
   if kind=="asset" then return d.assets[name]~=nil end
+  if kind=="animation" then return d.animations[name]~=nil end
   if kind=="node" then return d.story~=nil and d.story.nodes[name]~=nil end
   if kind=="object" then
     local s=d.scenes[scene]

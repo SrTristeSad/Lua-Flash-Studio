@@ -41,4 +41,12 @@ function View:hit(wx,wy)
     end
   end
 end
+-- Only sprite animation advances; no physics or visual events.
+function View:update(dt)
+  if not self.scene then return end
+  for _,id in ipairs(self.scene.order) do
+    local o=self.scene.objects[id];local a=o.components.animation
+    if a and self.scene:isEnabled(o) then a:update(dt) end
+  end
+end
 return View

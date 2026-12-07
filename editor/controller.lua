@@ -95,7 +95,7 @@ function Controller:rows(kind)
       depths[o.id]=depth;out[#out+1]={id=o.id,depth=depth}
     end
   else
-    local t=kind=="scene" and d.scenes or kind=="asset" and d.assets or kind=="node" and d.story and d.story.nodes
+    local t=kind=="scene" and d.scenes or kind=="asset" and d.assets or kind=="animation" and d.animations or kind=="node" and d.story and d.story.nodes
     for _,id in ipairs(keys(t)) do out[#out+1]={id=id} end
   end
   return out

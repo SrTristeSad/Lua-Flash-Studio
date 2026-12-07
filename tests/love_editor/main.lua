@@ -30,6 +30,22 @@ local function run()
   assert(math.abs(newView.x+o.transform.x*newView.scale-x)<.01)
   shell:pointer("down",x,y,3);shell:pointer("move",x+15,y+10,3);shell:pointer("up",x+15,y+10,3)
   shell:draw();assert(shell.panX~=0)
+  assert(c:command("setBody","main",o.id,{kind="dynamic",shape="circle",radius=8}))
+  shell:draw()
+  local rr=shell.inspectorRect
+  shell:wheel(-4,rr.x+8,rr.y+8);shell:draw()
+  assert(shell.inspectorOffset>0)
+  local before=c:selectedObject().transform.y
+  shell:update(.1);assert(c:selectedObject().transform.y==before)
+  local data2=love.image.newImageData(32,16);local png=data2:encode("png")
+  assert(c:importAsset("sheet","png",png:getString(),MediaLove.adapter(love,storage.createExclusive),{frameWidth=16,frameHeight=16}))
+  png:release();data2:release()
+  assert(shell:_atlasCount("sheet")==2)
+  assert(c:command("addAnimation","walk","sheet","idle",{frames={1,2},fps=10}))
+  assert(c:command("setSprite","main",o.id,{asset="sheet",animation="walk"}))
+  shell:draw();shell.animate=true
+  local anim=shell.stageView.scene.objects[o.id].components.animation
+  assert(anim:frame()==1);shell:update(.11);assert(anim:frame()==2)
   assert(c:save())
   shell:keypressed("f6");assert(c.preview.player)
   shell:update(1/60);shell:draw()

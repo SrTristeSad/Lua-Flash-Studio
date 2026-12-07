@@ -31,3 +31,6 @@ Projetos locais separados, backup simples, importação por drop, backends de m�
 
 ## Editor 0.5
 Ferramentas de palco, zoom/pan, snap, seleção por retângulo de sprite, rotação/escala e importação de atlas. CI pendente. Próxima etapa: propriedades de sprite, animações e componentes de cena.
+
+## Editor 0.6
+Inspetor rolável, propriedades de sprite, corpos físicos, dimensões/gravidade de cena, editor textual de clips por atlas e reprodução de sprite no palco. CI pendente; próxima etapa: ferramentas narrativas e edição gráfica de frames/timeline.

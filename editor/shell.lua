@@ -2,6 +2,8 @@
 local Text=require("engine.text")
 local StageView=require("editor.stage_view")
 local Tools=require("editor.stage_tools")
+local Frames=require("editor.frame_sequence")
+local Media=require("editor.media")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
@@ -10,7 +12,7 @@ local function inside(r,x,y) return r and x>=r.x and y>=r.y and x<r.x+r.w and y<
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
 function Shell.new(controller,options)
   return setmetatable({c=controller,g=options.graphics,font=options.font,options=options,
-    stageView=StageView.new(),zoom=1,panX=0,panY=0,tool="move",snap=false,width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
+    stageView=StageView.new(),zoom=1,panX=0,panY=0,tool="move",snap=false,inspectorOffset=0,animate=false,width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
 end
 function Shell:resize(w,h)
   if self.closed then return end
@@ -58,21 +60,22 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.5  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.6  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
 function Shell:_browser(r)
   self:_fill(r,"panel")
-  local tabs={{"scene","Scenes"},{"object","Objects"},{"asset","Assets"},{"node","Story"}}
-  local bw=r.w/4
+  local tabs={{"scene","Scenes"},{"object","Objects"},{"asset","Assets"},{"animation","Anim"},{"node","Story"}}
+  local bw=r.w/#tabs
   for i,t in ipairs(tabs) do self:_button(rect(r.x+(i-1)*bw,r.y,bw-1,27),t[2],function()self:_setTab(t[1])end,self.tab==t[1]) end
   local add
   if self.tab=="scene" then add=function() self:_prompt("Scene ID","scene",function(id)
     if self.c:command("addScene",id) then self.c:select("scene",id) end
   end) end
   elseif self.tab=="object" then add=function() self.c:addObject() end
-  elseif self.tab=="asset" then add=function() self.c.status="Drop PNG/JPG/OGG/WAV/MP3 into the window" end end
+  elseif self.tab=="asset" then add=function() self.c.status="Drop PNG/JPG/OGG/WAV/MP3 into the window" end
+  elseif self.tab=="animation" then add=function() self:_newAnimation() end end
   if add then self:_button(rect(r.x+6,r.y+32,r.w-12,26),self.tab=="asset" and "Import (drop file)" or "+ Add",add) end
   local rows=self.c:rows(self.tab)
   local top=r.y+64
@@ -93,11 +96,20 @@ end
 function Shell:_inspector(r)
   self:_fill(r,"panel");self:_text("Inspector",r.x+8,r.y+8)
   local s=self.c.selection;local o=self.c:selectedObject();local def=self.c:definition()
-  local y=r.y+34
+  local key=(s.kind or "")..":"..(s.scene or "")..":"..(s.id or "")
+  if self.inspectorKey~=key then self.inspectorOffset=0;self.inspectorKey=key end
+  local top=r.y+32
+  self.inspectorRect=rect(r.x,top,r.w,r.h-32)
+  self.g.setScissor(r.x,top,r.w,r.h-32)
+  local y=top-self.inspectorOffset
   local function button(label,fn)
-    local height=math.min(26,math.max(18,math.floor((r.h-65)/9)-3))
-    if y+height<=r.y+r.h then self:_button(rect(r.x+8,y,r.w-16,height),label,fn) end
-    y=y+height+3
+    if y>=top and y+26<=r.y+r.h then self:_button(rect(r.x+8,y,r.w-16,26),label,fn) end
+    y=y+31
+  end
+  local function number(label,value,fn)
+    button(label..": "..tostring(value),function()self:_prompt(label,value,function(text)
+      local n=tonumber(text);if n then fn(n) else self.c.status="Invalid number" end
+    end)end)
   end
   if o then
     self:_text(o.id,r.x+8,y,"accent");y=y+24
@@ -114,6 +126,54 @@ function Shell:_inspector(r)
     button("Sprite",function() self:_prompt("Image/atlas asset ID (empty removes)",o.sprite and o.sprite.asset or "",function(id)
       self.c:command("setSprite",s.scene,s.id,id~="" and {asset=id} or nil)
     end)end)
+    button("Parent",function()self:_prompt("Parent ID (empty = root)",o.parent or "",function(v)
+      self.c:command("setParent",s.scene,s.id,v~="" and v or nil)
+    end)end)
+    if o.sprite then
+      local sp=o.sprite
+      for _,k in ipairs({"layer","z","pivotX","pivotY"}) do
+        local key=k;local default=(k=="pivotX" or k=="pivotY") and .5 or 0
+        number(k,sp[k] or default,function(v)self.c:command("patchSprite",s.scene,s.id,{[key]=v})end)
+      end
+      for _,k in ipairs({"flipX","flipY"}) do
+        local key=k;button(k..": "..tostring(sp[k]==true),function()
+          self.c:command("patchSprite",s.scene,s.id,{[key]=not sp[key]})
+        end)
+      end
+      local asset=def.assets[sp.asset]
+      if asset and asset.kind=="atlas" then
+        number("Frame",sp.frame or 1,function(v)
+          local count=self:_atlasCount(sp.asset)
+          if v%1==0 and v>=1 and v<=count then self.c:command("setFrame",s.scene,s.id,v)
+          else self.c.status="Frame outside atlas" end
+        end)
+        button("Animation: "..(sp.animation or "none"),function()
+          self:_prompt("Animation ID (empty = none)",sp.animation or "",function(v)
+            self.c:command("setAnimation",s.scene,s.id,v~="" and v or nil)
+          end)
+        end)
+      end
+    end
+    local cfg=def.scenes[s.scene].config or {};local body=(cfg.bodies or {})[s.id]
+    if not body then
+      button("+ Physics body",function()self.c:command("setBody",s.scene,s.id,{kind="dynamic",shape="box",width=32,height=32})end)
+    else
+      button("Body: "..(body.kind or "dynamic"),function()self:_prompt("dynamic / static / kinematic",body.kind or "dynamic",function(v)
+        self.c:command("patchBody",s.scene,s.id,{kind=v})
+      end)end)
+      button("Shape: "..(body.shape or "box"),function()
+        self.c:command("patchBody",s.scene,s.id,{shape=body.shape=="circle" and "box" or "circle"})
+      end)
+      local fields=body.shape=="circle" and {{"radius",16}} or {{"width",32},{"height",32}}
+      for _,p in ipairs({{"density",1},{"friction",.3},{"restitution",0},{"gravityScale",1},{"linearDamping",0},{"angularDamping",0}}) do fields[#fields+1]=p end
+      for _,p in ipairs(fields) do local k=p[1]
+        number(k,body[k] or p[2],function(v)self.c:command("patchBody",s.scene,s.id,{[k]=v})end)
+      end
+      for _,k in ipairs({"sensor","fixedRotation","bullet"}) do local key=k
+        button(k..": "..tostring(body[k]==true),function()self.c:command("patchBody",s.scene,s.id,{[key]=not body[key]})end)
+      end
+      button("Remove body",function()self.c:command("setBody",s.scene,s.id,nil)end)
+    end
     button("Rename",function() self:_prompt("Object ID",o.id,function(id)
       local scene,old=s.scene,s.id
       if self.c:command("renameObject",scene,old,id) then self.c:select("object",id,scene) end
@@ -121,6 +181,12 @@ function Shell:_inspector(r)
     button("Delete",function()self.c:command("removeObject",s.scene,s.id,false)end)
   elseif def and s.kind=="scene" and def.scenes[s.id] then
     self:_text(s.id,r.x+8,y,"accent");y=y+24
+    local cfg=def.scenes[s.id].config or {}
+    number("Width",cfg.width or 640,function(v)self.c:command("setSceneDimensions",s.id,v,cfg.height or 360)end)
+    number("Height",cfg.height or 360,function(v)self.c:command("setSceneDimensions",s.id,cfg.width or 640,v)end)
+    local physics=cfg.physics or {}
+    number("Gravity X",physics.gravityX or 0,function(v)self.c:command("setGravity",s.id,v,physics.gravityY or 980)end)
+    number("Gravity Y",physics.gravityY or 980,function(v)self.c:command("setGravity",s.id,physics.gravityX or 0,v)end)
     button("Set as entry",function()self.c:command("setEntry","scene",s.id)end)
     button("Rename",function()self:_prompt("Scene ID",s.id,function(id)
       local old=s.id;if self.c:command("renameScene",old,id) then self.c:select("scene",id)end
@@ -130,10 +196,63 @@ function Shell:_inspector(r)
     self:_text(s.id,r.x+8,y,"accent");y=y+24
     self.g.setColor(colors.muted);self.g.printf(def.assets[s.id].path,r.x+8,y,r.w-16);y=y+48
     button("Unregister",function()self.c:command("removeAsset",s.id)end)
+  elseif def and s.kind=="animation" and def.animations[s.id] then
+    local a=def.animations[s.id]
+    button("Add / edit clip",function()self:_prompt("Clip ID",a.initial,function(name)
+      self:_clipPrompt(a.asset,a.clips[name],function(clip)self.c:command("setAnimationClip",s.id,name,clip)end)
+    end)end)
+    local names={};for k in pairs(a.clips) do names[#names+1]=k end;table.sort(names)
+    for _,name in ipairs(names) do local clipName=name;local clip=a.clips[name]
+      button((name==a.initial and "* " or "")..name.." ("..#clip.frames..")",function()
+        local ok,err=pcall(self._clipPrompt,self,a.asset,clip,function(v)self.c:command("setAnimationClip",s.id,clipName,v)end)
+        if not ok then self.c.status=tostring(err) end
+      end)
+    end
+    button("Initial clip",function()self:_prompt("Clip ID",a.initial,function(v)self.c:command("setInitialClip",s.id,v)end)end)
+    button("Remove clip",function()self:_prompt("Clip ID","",function(v)self.c:command("removeAnimationClip",s.id,v)end)end)
+    button("Remove animation",function()self.c:command("removeAnimation",s.id)end)
   elseif def and s.kind=="node" and def.story and def.story.nodes[s.id] then
     local n=def.story.nodes[s.id];self:_text(n.kind,r.x+8,y,"accent");y=y+25
     self.g.setColor(colors.muted);self.g.printf(n.text or s.id,r.x+8,y,r.w-16)
   else self:_text("Select an item",r.x+8,y,"muted") end
+  self.g.setScissor()
+  self.inspectorMax=math.max(0,y+self.inspectorOffset-(r.y+r.h))
+  self.inspectorOffset=math.min(self.inspectorOffset,self.inspectorMax)
+end
+function Shell:_atlasCount(name)
+  local a=assert(self.c:definition().assets[name],"unknown asset")
+  assert(a.kind=="atlas","atlas required")
+  local g=Media.backends(self.g,nil,self.c.workspace.storage.root)
+  local image=g.newImage(a.path)
+  local w,h=image:getDimensions();image:release()
+  assert(w%a.frameWidth==0 and h%a.frameHeight==0,"invalid atlas dimensions")
+  local count=w/a.frameWidth*h/a.frameHeight
+  assert(count>=1 and count<=65535,"atlas frame limit");return count
+end
+function Shell:_clipPrompt(asset,clip,apply)
+  local count=self:_atlasCount(asset)
+  local text=clip and table.concat(clip.frames,",") or "1-"..math.min(count,8)
+  self:_prompt("Frames (1-"..count.."; comma/range)",text,function(v)
+    local frames=Frames.parse(v,count)
+    self:_prompt("Frames per second",clip and clip.fps or 8,function(fps)
+      local rate=assert(tonumber(fps),"invalid FPS")
+      self:_prompt("Loop? yes / no",clip and clip.loop==false and "no" or "yes",function(loop)
+        assert(loop=="yes" or loop=="no","use yes or no")
+        apply({frames=frames,fps=rate,loop=loop=="yes"})
+      end)
+    end)
+  end)
+end
+function Shell:_newAnimation()
+  self:_prompt("Animation ID","animation",function(name)
+    self:_prompt("Atlas asset ID","",function(asset)
+      self:_prompt("Initial clip ID","idle",function(clipName)
+        self:_clipPrompt(asset,nil,function(clip)
+          if self.c:command("addAnimation",name,asset,clipName,clip) then self.c:select("animation",name) end
+        end)
+      end)
+    end)
+  end)
 end
 function Shell:_viewport(r)
   self:_fill(r,"stage")
@@ -175,15 +294,16 @@ function Shell:_viewport(r)
     self.markers[#self.markers+1]={id=o.id,x=x,y=y}
   end
   self.g.setScissor()
-  local items={{"Move","move"},{"Rotate","rotate"},{"Scale","scale"},{"Snap","snap"},{"Fit","fit"}}
+  local items={{"Move","move"},{"Rotate","rotate"},{"Scale","scale"},{"Snap","snap"},{"Fit","fit"},{"Anim","animate"}}
   local bw=math.min(60,(r.w-8)/#items-2)
   for i,t in ipairs(items) do
     local mode=t[2]
     self:_button(rect(r.x+4+(i-1)*(bw+2),r.y+1,bw,24),t[1],function()
       if mode=="snap" then self.snap=not self.snap
       elseif mode=="fit" then self.zoom=1;self.panX=0;self.panY=0
+      elseif mode=="animate" then self.animate=not self.animate
       else self.tool=mode end
-    end,self.tool==mode or (mode=="snap" and self.snap))
+    end,self.tool==mode or (mode=="snap" and self.snap) or (mode=="animate" and self.animate))
   end
 end
 function Shell:draw()
@@ -325,12 +445,16 @@ function Shell:wheel(y,x,mouseY)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
   if self.modal or self.drag or self.pan then return end
-  if x and self.view and inside(self.view.clip,x,mouseY) then
+  if x and inside(self.inspectorRect,x,mouseY) then
+    self.inspectorOffset=math.max(0,math.min(self.inspectorMax or 0,self.inspectorOffset-y*62))
+  elseif x and self.view and inside(self.view.clip,x,mouseY) then
     self.zoom,self.panX,self.panY=Tools.zoom(self.view,self.zoom,self.panX,self.panY,y,x,mouseY)
   else self.offset=math.max(0,self.offset-math.floor(y*3)) end
 end
 function Shell:update(dt)
-  if not self.closed and self.c.preview.player then self.c.preview.player:update(dt) end
+  if self.closed then return end
+  if self.c.preview.player then self.c.preview.player:update(dt)
+  elseif self.animate then self.stageView:update(dt) end
 end
 function Shell:quit()
   if self.closed then return false end

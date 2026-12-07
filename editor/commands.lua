@@ -197,4 +197,75 @@ function C.replaceAsset(doc,name,definition)
     record(d.assets,name);d.assets[name]=copy(definition)
   end)
 end
+function C.patchSprite(doc,sceneId,name,values)
+  return doc:edit("Sprite properties",function(d)
+    local s=assert(object(scene(d,sceneId),name).sprite,"object has no sprite")
+    for k,v in pairs(copy(values)) do s[k]=v end
+  end)
+end
+function C.setFrame(doc,sceneId,name,frame)
+  return doc:edit("Sprite frame",function(d)
+    local s=assert(object(scene(d,sceneId),name).sprite,"object has no sprite")
+    s.frame=frame;s.animation=nil
+  end)
+end
+function C.setAnimation(doc,sceneId,name,animation)
+  return doc:edit("Assign animation",function(d)
+    local s=assert(object(scene(d,sceneId),name).sprite,"object has no sprite")
+    s.animation=animation;if animation then s.frame=nil end
+  end)
+end
+function C.addAnimation(doc,name,atlas,clipName,clip)
+  return doc:edit("Add sprite animation",function(d)
+    vacant(d.animations,name);id(clipName)
+    d.animations[name]={asset=atlas,initial=clipName,clips={[clipName]=copy(clip)}}
+  end)
+end
+function C.setAnimationClip(doc,name,clipName,clip)
+  return doc:edit("Edit animation clip",function(d)
+    local a=record(d.animations,name);id(clipName);a.clips[clipName]=copy(clip)
+  end)
+end
+function C.setInitialClip(doc,name,clipName)
+  return doc:edit("Initial animation clip",function(d)
+    record(d.animations,name).initial=id(clipName)
+  end)
+end
+function C.removeAnimation(doc,name)
+  return doc:edit("Remove animation",function(d)
+    record(d.animations,name);d.animations[name]=nil
+  end)
+end
+function C.removeAnimationClip(doc,name,clipName)
+  return doc:edit("Remove animation clip",function(d)
+    local a=record(d.animations,name);record(a.clips,clipName);a.clips[clipName]=nil
+  end)
+end
+function C.setSceneDimensions(doc,sceneId,w,h)
+  return doc:edit("Scene dimensions",function(d)
+    local s=scene(d,sceneId);s.config=s.config or {};s.config.width=w;s.config.height=h
+  end)
+end
+function C.setGravity(doc,sceneId,x,y)
+  return doc:edit("Scene gravity",function(d)
+    local s=scene(d,sceneId);s.config=s.config or {};s.config.physics=s.config.physics or {}
+    s.config.physics.gravityX=x;s.config.physics.gravityY=y
+  end)
+end
+function C.setBody(doc,sceneId,name,definition)
+  return doc:edit("Physics body",function(d)
+    local s=scene(d,sceneId);object(s,name)
+    s.config=s.config or {};s.config.bodies=s.config.bodies or {}
+    if definition then
+      s.config.physics=s.config.physics or {};s.config.bodies[name]=copy(definition)
+    else s.config.bodies[name]=nil end
+  end)
+end
+function C.patchBody(doc,sceneId,name,values)
+  return doc:edit("Body properties",function(d)
+    local s=scene(d,sceneId)
+    local body=assert(s.config and s.config.bodies and s.config.bodies[name],"object has no body")
+    for k,v in pairs(copy(values)) do body[k]=v end
+  end)
+end
 return C
