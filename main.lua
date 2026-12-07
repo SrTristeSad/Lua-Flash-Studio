@@ -13,6 +13,8 @@ local Renderer=require("engine.renderer")
 local Stage=require("engine.novel_stage")
 local Dialogue=require("engine.dialogue")
 local Assets=require("examples.novel_assets")
+local Game=require("examples.platform_game")
+local game,gameTouch={},{ }
 local engine,story,camera,input,session,stage,renderer,dialogue,font,layout
 local message=""
 local playback,locale,theme,audio,slots
@@ -45,7 +47,7 @@ local function resize(w,h)
   layout=Dialogue.layout(w,h,font:getHeight())
 end
 function love.load()
-  love.window.setTitle("Lua-Flash Studio | Core 0.5")
+  love.window.setTitle("Lua-Flash Studio | Core 0.6")
   engine=Core.new();input=Input.new()
   engine:scene("intro");engine:scene("challenge");engine:load("intro")
   local resources=Resources.new(love.graphics)
@@ -90,14 +92,16 @@ local function settle(immediate)
   for i=1,100 do
     local n=story:node()
     if n.kind=="branch" or n.kind=="set" or (n.kind=="choice" and #story:options()==0 and n.fallback) then story:advance()
-    elseif n.kind=="minigame" then session:begin();sync(immediate);return
+    elseif n.kind=="minigame" then
+      if session:begin() then game=Game.new(engine.active,love.physics);gameTouch={} end
+      sync(immediate);return
     else sync(immediate);return end
   end
   message="Limite de transições automáticas atingido."
 end
 local function selectOption(i)
   if session.active then
-    if i==1 or i==2 then session:finish(i==1);settle() end
+    return
   else
     local option=story:options()[i]
     if option then story:choose(option.index);settle() end
@@ -126,7 +130,18 @@ local function toggleHistory()
   showHistory=not showHistory;historyOffset=0;playback:resetTimer()
 end
 function love.update(dt)
-  engine:update(dt);stage:update(dt);audio:update()
+  if session.active and not showHistory then
+    local axis=(input:isDown("right") and 1 or 0)-(input:isDown("left") and 1 or 0)
+    local jump=input:isDown("space")
+    for _,action in pairs(gameTouch) do
+      if action=="left" then axis=axis-1 elseif action=="right" then axis=axis+1 else jump=true end
+    end
+    game:control(axis,jump)
+    engine:update(dt)
+    local result=game:result(dt)
+    if result~=nil then game:close();gameTouch={};session:finish(result);settle() end
+  elseif not session.active then engine:update(dt) end
+  stage:update(dt);audio:update()
   if not showHistory and not session.active then
     dialogue:update(dt)
     if playback:update(dt,story,dialogue,audio:isPlaying("voice")) then settle() end
@@ -134,6 +149,7 @@ function love.update(dt)
 end
 function love.keypressed(key)
   if not input:key(key,true) then return end
+  if session.active then return end
   if key=="h" then toggleHistory();return end
   if showHistory then
     if key=="up" then historyOffset=math.min(historyOffset+1,math.max(0,#playback:history(story,locale)-1))
@@ -185,9 +201,23 @@ local function choiceRect(i)
   local l=layout
   return {x=l.bodyX,y=l.bodyY+(i-1)*(l.line+8),w=l.bodyW,h=l.line+5}
 end
+local function gameControls(w,h)
+  local bw=(w-40)/3
+  return {{x=10,y=h-58,w=bw,h=48,text="<",action="left"},
+    {x=20+bw,y=h-58,w=bw,h=48,text=">",action="right"},
+    {x=30+bw*2,y=h-58,w=bw,h=48,text=locale.language=="pt" and "Pular" or "Jump",action="jump"}}
+end
 function love.draw()
   local w,h=love.graphics.getDimensions()
   love.graphics.clear(.10,.08,.16)
+  if session.active then
+    game:draw(love.graphics,w,h)
+    love.graphics.setFont(font)
+    love.graphics.setColor(theme.text)
+    love.graphics.printf((locale.language=="pt" and "Alcance a área verde! " or "Reach the green area! ")..math.max(0,math.ceil(30-game.elapsed)).."s",8,h-94,w-16,"center")
+    for _,r in ipairs(gameControls(w,h)) do drawButton(r,r.text) end
+    return
+  end
   renderer:draw(stage.scene,camera,w,h)
   love.graphics.setFont(font)
   for _,r in ipairs(controls()) do drawButton(r,r.text) end
@@ -226,6 +256,12 @@ end
 local function pointer(source,id,x,y)
   local w,h=love.graphics.getDimensions()
   input:pointer(source,id,"down",x,y,camera,w,h)
+  if session.active then
+    for _,r in ipairs(gameControls(w,h)) do
+      if inside(r,x,y) then gameTouch[source..":"..tostring(id)]=r.action;return end
+    end
+    return
+  end
   if showHistory then
     if y>=16 and y<52 then toggleHistory()
     elseif y>=h-48 and y<h-16 then
@@ -243,11 +279,13 @@ function love.mousepressed(x,y,button,istouch)
   if button==1 and not istouch then pointer("mouse",button,x,y) end
 end
 function love.mousereleased(x,y,button,istouch)
+  if not istouch then gameTouch["mouse:"..tostring(button)]=nil end
   if not istouch then local w,h=love.graphics.getDimensions();input:pointer("mouse",button,"up",x,y,camera,w,h) end
 end
 function love.touchpressed(id,x,y) pointer("touch",id,x,y) end
 function love.touchreleased(id,x,y)
+  gameTouch["touch:"..tostring(id)]=nil
   local w,h=love.graphics.getDimensions();input:pointer("touch",id,"up",x,y,camera,w,h)
 end
 function love.keyreleased(key) input:key(key,false) end
-function love.focus(focused) if not focused then input:reset() end end
+function love.focus(focused) if not focused then input:reset();gameTouch={} end end

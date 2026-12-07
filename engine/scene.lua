@@ -56,5 +56,6 @@ function Scene:update(dt)
       end
     end
   end
+  if self.physics then self.physics:update(dt) end
 end
 return Scene

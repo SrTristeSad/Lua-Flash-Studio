@@ -1,4 +1,4 @@
-# Core 0.5 — arquitetura experimental
+# Core 0.6 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -42,15 +42,23 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Slots numerados com cópia anterior validada e recuperação de backup. Formato LUAFNOVEL 1 preservado. Sem garantia de atomicidade. O antigo slot demo permanece no disco mas não é migrado automaticamente.
 - Escopo local/global de variáveis fica para a etapa de capítulos e chamadas de sub-histórias; nesta versão as variáveis continuam no mapa único da história.
 
+## Física 2D 0.6
+- Mundo Box2D opcional por cena, criado apenas quando solicitado; passo fixo de 1/60 s, máximo de oito passos por atualização (excesso de tempo descartado).
+- Corpos estáticos, dinâmicos e cinemáticos; colisores retangulares e circulares, sensores, densidade, atrito, restituição, gravidade, impulso e forças de um passo. Eventos de contato emitidos fora do passo do Box2D. Remoção de objetos limpa corpos e juntas na atualização seguinte.
+- Articulações de distância e revolução; controlador de plataforma com detecção de chão em gravidade descendente (+Y).
+- Corpos físicos são objetos raiz sem escala; transformações de filhos, polígonos, filtros de colisão, raycasts, outras juntas e controladores avançados ficam para depois. A física é autoridade sobre posição/rotação; use teleport para alterações.
+- Minijogo de plataforma integrado à narrativa, com teclado e botões de toque. O resultado é vitória ao alcançar o sensor ou derrota após 30 segundos. A cena física não é salva em disco.
+- CI inclui teste em LÖVE real, sem janela, com simulação Box2D. Não equivale a homologação gráfica em PC ou celular.
+
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
 2. Narrativa: escopos locais/globais, capítulos, chamadas de sub-histórias, editor de temas e importador de traduções.
-3. Física Box2D, câmera, tilemaps, partículas, iluminação, áudio e navegação.
+3. Tilemaps, câmera de acompanhamento, colisores poligonais, filtros, raycasts, partículas, iluminação e navegação.
 4. Animação por esqueletos, rigging e deformação de malhas; integração com timeline e estados.
 5. Eventos visuais, scripts opcionais com fronteiras de confiança, editor desktop/mobile, exportadores.
 6. Rede opcional e extensões.
 
-Não incluir editor de desenho vetorial ou sistemas exclusivamente 3D. Não executar código Lua arbitrário de arquivos de projeto não confiáveis. A demonstração não é o editor comercial. O save narrativo usa um adaptador de filesystem (LÖVE na demo); não é um save completo de jogo 2D. A hierarquia compõe transformações via módulo transform; ainda não há editor, física ou animação esquelética.
+Não incluir editor de desenho vetorial ou sistemas exclusivamente 3D. Não executar código Lua arbitrário de arquivos de projeto não confiáveis. A demonstração não é o editor comercial. O save narrativo usa um adaptador de filesystem (LÖVE na demo); não é um save completo de jogo 2D. A hierarquia compõe transformações via módulo transform; ainda não há editor ou animação esquelética.
 
 ## Reutilização
 Os dois módulos em engine/inherited são cópias do repositório do próprio usuário, Lua-Flash, sem alteração upstream. Não presumir licença de terceiros; revisar avisos e direitos antes de distribuição comercial.
