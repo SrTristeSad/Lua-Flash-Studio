@@ -17,3 +17,7 @@ Proposta técnica para candidato de desenvolvimento, não homologação comercia
 
 ## Decisão
 0.9.19 prepara os critérios; não cria tag 1.0 nem afirma aprovação do CI antes do resultado. A revisão seguinte deve confirmar o CI e tratar qualquer falha antes de rotular candidato.
+
+## Verificação 0.9.20
+- CI 0.9.19 falhou no encerramento gráfico após os demais testes aprovados. Não elegível para RC1.
+- Correção de callbacks do launcher após close e teste de regressão adicionados na 0.9.20. Elegibilidade depende de CI completo verde no commit exato, inclusive smoke gráfico. Nenhuma tag criada.

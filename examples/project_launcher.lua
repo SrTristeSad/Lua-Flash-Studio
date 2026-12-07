@@ -23,25 +23,27 @@ function Launcher.install(args)
   player=Player.fromBytes(raw,{graphics=love.graphics,font=font(w,h),width=w,height=h,
     filesystem=love.filesystem,factories={challenge=Platform.new},services=services})
   love.window.setTitle(player.project.manifest.title)
-  love.update=function(dt) player:update(dt) end
-  love.draw=function() love.graphics.clear(.08,.1,.15);player:draw() end
-  love.resize=function(w,h) if w>0 and h>0 then player:resize(w,h,font(w,h)) end end
+  -- LÖVE may drain queued input/window events after quit has begun.
+  -- Keep the player strict; the platform adapter ignores late callbacks.
+  love.update=function(dt) if not player.closed then player:update(dt) end end
+  love.draw=function() if not player.closed then love.graphics.clear(.08,.1,.15);player:draw() end end
+  love.resize=function(w,h) if not player.closed and w>0 and h>0 then player:resize(w,h,font(w,h)) end end
   for _,name in ipairs({"keypressed","keyreleased","gamepadpressed","gamepadreleased","gamepadaxis","joystickremoved","focus","wheelmoved","textinput"}) do
-    local event=name;love[event]=function(...) player:dispatch(event,...) end
+    local event=name;love[event]=function(...) if not player.closed then return player:dispatch(event,...) end end
   end
   local function pointer(source,id,phase,x,y)
-    player:dispatch("pointer",source,id,phase,x,y,love.graphics.getDimensions())
+    if not player.closed then return player:dispatch("pointer",source,id,phase,x,y,love.graphics.getDimensions()) end
   end
   love.mousepressed=function(x,y,b,touch) if not touch then pointer("mouse",b,"down",x,y) end end
   love.mousereleased=function(x,y,b,touch) if not touch then pointer("mouse",b,"up",x,y) end end
-  love.mousemoved=function(x,y,dx,dy,touch) if not touch then
+  love.mousemoved=function(x,y,dx,dy,touch) if not player.closed and not touch then
     player:dispatch("mousemoved",x,y,dx,dy)
     for b=1,3 do if love.mouse.isDown(b) then pointer("mouse",b,"move",x,y) end end
   end end
   love.touchpressed=function(id,x,y) pointer("touch",id,"down",x,y) end
   love.touchreleased=function(id,x,y) pointer("touch",id,"up",x,y) end
   love.touchmoved=function(id,x,y) pointer("touch",id,"move",x,y) end
-  love.quit=function() player:close() end
+  love.quit=function() if not player.closed then player:close() end end
   return player
 end
 return Launcher
