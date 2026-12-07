@@ -1,4 +1,4 @@
-# Core 0.8 — arquitetura experimental
+# Core 0.9.0 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -72,15 +72,22 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Navegação A* em grade ortogonal, custo unitário, quatro direções e limite de visitas. Sem navmesh, diagonais ou desvio dinâmico de agentes.
 - Testes Lua puros e smoke gráfico com LÖVE/Xvfb. O exemplo de plataforma usa neve sem depender do player narrativo.
 
+## Rig 2D 0.9.0
+- Skeleton: ossos definidos em ordem pai/filho; pose local absoluta (x, y, rotation), FK por matrizes, bind pose imutável por convenção, reset. Vários roots possíveis. Não há escala por osso, constraints gerais ou edição visual.
+- IK analítico de dois elos com escolha de dobra, alvo em coordenadas do rig, alcance limitado sem esticar; filho direto no tip do pai. Outros tipos de IK ficam fora desta implementação.
+- SkinMesh: malha triangular, UVs, 1-4 influências positivas normalizadas por vértice; transformação inversa de bind e skinning CPU; mesh dinâmico LÖVE opcional. Limites de 256 ossos e 16384 vértices por malha. GPU skinning não implementado.
+- Rig: componente opcional em Scene, imagens rígidas e meshes em ordem de inserção. Renderer aplica câmera, transformações de objeto, cor, camada e z; rig tem prioridade se sprite também existir no objeto. A posse e liberação de Mesh pertencem ao criador.
+- Testes Lua e smoke LÖVE com atualização de Mesh; ainda sem editor, timeline, mistura, estados ou integração ao catálogo do palco narrativo. Não há mudança nos sprites existentes.
+
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
 2. Narrativa: escopos locais/globais, capítulos, chamadas de sub-histórias, editor de temas e importador de traduções.
 3. Importação de mapas, filtros avançados, oclusão por luz, otimização de partículas e navegação avançada.
-4. Animação por esqueletos, rigging e deformação de malhas; integração com timeline e estados.
+4. Timeline, mistura e estados de rig, integração narrativa, exemplos e validações.
 5. Eventos visuais, scripts opcionais com fronteiras de confiança, editor desktop/mobile, exportadores.
 6. Rede opcional e extensões.
 
-Não incluir editor de desenho vetorial ou sistemas exclusivamente 3D. Não executar código Lua arbitrário de arquivos de projeto não confiáveis. A demonstração não é o editor comercial. O save narrativo usa um adaptador de filesystem (LÖVE na demo); não é um save completo de jogo 2D. A hierarquia compõe transformações via módulo transform; ainda não há editor ou animação esquelética.
+Não incluir editor de desenho vetorial ou sistemas exclusivamente 3D. Não executar código Lua arbitrário de arquivos de projeto não confiáveis. A demonstração não é o editor comercial. O save narrativo usa um adaptador de filesystem (LÖVE na demo); não é um save completo de jogo 2D. A hierarquia compõe transformações via módulo transform; ainda não há editor; o rig básico é opcional.
 
 ## Reutilização
 Os dois módulos em engine/inherited são cópias do repositório do próprio usuário, Lua-Flash, sem alteração upstream. Não presumir licença de terceiros; revisar avisos e direitos antes de distribuição comercial.

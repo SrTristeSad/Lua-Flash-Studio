@@ -2,7 +2,7 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.8 experimental
+## Core 0.9.0 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -22,11 +22,13 @@ Minijogos agora executam em um GameHost independente, com Core e cenas próprios
 
 Efeitos opcionais: partículas CPU, presets de chuva/neve, shake de câmera, shaders e iluminação radial por light map, além de navegação A* em tiles. O exemplo independente demonstra neve. Sombras são silhuetas fornecidas pelo criador, não um sistema de oclusão por luz.
 
+Rig 2D opcional: hierarquia de ossos rígidos, FK, IK analítico de dois elos, anexos de imagem e malhas com até quatro pesos por vértice, integrados ao Renderer. Timeline, mistura e integração ao catálogo narrativo ainda pendentes. Sprites continuam suportados sem alterações de API.
+
 ### Executar
 Com LÖVE 11.5 instalado, na raiz do projeto: `love .`
 A demonstração aceita Enter/Espaço, 1/2 ou clique/toque. O primeiro toque conclui a digitação, os seguintes percorrem as páginas e avançam a história. F5 ou botão Salvar salva; F9 ou botão Carregar carrega fora do minijogo. Tab troca slot, A alterna auto, S alterna skip de falas já lidas, H abre histórico, L alterna idioma; há controles equivalentes por toque. Os slots antigos da demo (demo) não são migrados automaticamente. No minijogo, use as setas esquerda/direita e espaço ou os botões de toque. Alcance a área verde em 30 segundos para vencer.
 Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/narrative_test.lua` , `lua tests/presentation_test.lua` , `lua tests/novel_features_test.lua` e `lua tests/map_test.lua` (Lua 5.1 ou 5.4).
 
-[Arquitetura e próximos passos](docs/ARCHITECTURE.md)
+[Arquitetura](docs/ARCHITECTURE.md) · [Checklist de conclusão do núcleo](docs/CORE_ROADMAP.md)
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.

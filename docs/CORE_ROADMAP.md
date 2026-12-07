@@ -1,0 +1,23 @@
+# Escopo de finalização do núcleo (rumo a 1.0)
+O foco é a execução de visual novels e gameplay 2D independente em Lua/LÖVE. Editor comercial, publicação em lojas, 3D e desenho vetorial estão fora do escopo. O Lua-Flash original é somente referência. Cada item exige documentação, teste automatizado e CI verde; itens parciais permanecem abertos.
+
+## Entregas verificáveis
+- [x] Cenas, hierarquia, eventos, sprites, transformações, câmera, atlas e recursos básicos (0.1-0.2).
+- [x] Narrativa básica, escolhas/condições, palco, diálogos, localização, áudio e slots narrativos (0.3-0.5).
+- [x] Box2D opcional, tilemaps, câmera e GameHost independente (0.6-0.7.1).
+- [x] Partículas, shaders, luz radial e A* básico (0.8; CI 47856327739).
+- [ ] Rig 2D: FK, IK de dois elos, anexos rígidos, pesos CPU e renderização integrada (implementados em 0.9.0; CI a confirmar); timeline, mistura, estados, integração de personagens narrativos e exemplos ainda pendentes.
+- [ ] Capítulos, chamadas/retornos, variáveis locais/globais, versionamento e compatibilidade de saves narrativos.
+- [ ] Persistência de gameplay opt-in, estado seguro por dados, retomada e integração com história; teste de save/load em jogo independente.
+- [ ] Manifesto versionado, importação de recursos e mapas, validação de paths e limites; execução de projeto declarativo sem código não confiável.
+- [ ] Eventos visuais por dados, ações/condições registradas e API Lua documentada; limites de execução e política de confiança.
+- [ ] Input por ações e remapeamento, teclado, toque, mouse e gamepad; UI responsiva de runtime independente, melhorias de áudio e ciclo de vida.
+- [ ] Melhorias de física, iluminação por luz/oclusão, partículas e navegação; testes e orçamento de desempenho.
+- [ ] Extensões confiáveis, logging/diagnóstico e depuração; multiplayer opcional isolado do modo offline, teste de protocolo/loopback.
+- [ ] Auditoria de compatibilidade Lua 5.1/5.4 e LÖVE 11.5, testes reais gráficos/físicos, demonstrações integradas, documentação de API, regressões e limites.
+- [ ] Candidato Core 1.0: CI verde no HEAD, nenhum defeito bloqueante conhecido, documentação de execução e relatório de auditoria; homologação em dispositivos físicos explicitamente identificada se indisponível.
+
+## Decisões e bloqueios
+- Nenhuma aprovação necessária nesta etapa. Rig utiliza transformações rígidas (translação/rotação), sem escala de osso; escala de objeto continua disponível.
+- Nenhuma licença de distribuição definida; não alterar sem aprovação. Revisão de direitos é pré-requisito de distribuição, não de testes privados do núcleo.
+- Nenhuma homologação física Android/iOS/desktop foi realizada. Não confundir smoke Linux com suporte comercial.

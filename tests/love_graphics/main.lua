@@ -9,6 +9,20 @@ local function run()
   shader:apply("tint",{},function() g.rectangle("fill",0,0,10,10) end)
   local particles=require("engine.particles").new({rate=10})
   particles:update(.5);particles:draw(g)
+  local sk=require("engine.skeleton").new({{id="root",length=10},{id="arm",parent="root",x=10,length=8}})
+  local skin=require("engine.skin_mesh").new(sk,{
+    {x=0,y=0,u=0,v=0,weights={{bone="root",weight=1}}},
+    {x=18,y=0,u=1,v=0,weights={{bone="arm",weight=1}}},
+    {x=10,y=5,u=.5,v=1,weights={{bone="root",weight=.5},{bone="arm",weight=.5}}}
+  },{1,2,3})
+  skin:build(g)
+  local rig=require("engine.rig").new(sk)
+  rig:addMesh(skin)
+  local scene=require("engine.scene").new("rig")
+  scene:add("actor");scene:attach("actor","rig",rig)
+  sk:ik2("root","arm",10,8,1)
+  require("engine.renderer").new(g,{}):draw(scene,require("engine.camera").new(64,64),64,64)
+  skin:release()
   print("Real LOVE graphics smoke passed")
 end
 function love.load()
