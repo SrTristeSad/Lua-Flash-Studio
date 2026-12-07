@@ -32,6 +32,7 @@ jobs:
       - run: lua5.1 tests/audit_regression_test.lua && lua5.4 tests/audit_regression_test.lua
       - run: lua5.1 tests/audit_render_audio_test.lua && lua5.4 tests/audit_render_audio_test.lua
       - run: lua5.1 tests/audit_integration_test.lua && lua5.4 tests/audit_integration_test.lua
+      - run: lua5.1 tests/release_candidate_test.lua && lua5.4 tests/release_candidate_test.lua
       - name: Informational core benchmark
         run: lua5.1 tests/benchmark_core.lua && lua5.4 tests/benchmark_core.lua
       - name: Real LÖVE physics tests
@@ -45,6 +46,6 @@ jobs:
         run: |
           sudo apt-get install -y xvfb xauth
           tempdir=$(mktemp -d)
-          cp -r engine "$tempdir/"
+          cp -r engine examples "$tempdir/"
           cp tests/love_graphics/*.lua "$tempdir/"
           timeout 60 xvfb-run -a love "$tempdir"

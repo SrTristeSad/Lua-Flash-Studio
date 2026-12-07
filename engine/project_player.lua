@@ -171,19 +171,34 @@ function Player:update(dt)
     if self.playback:update(dt,self.story,self.dialogue,self.audio and self.audio:isPlaying("voice") or false) then self:_settle(false) end
   end
 end
+-- Page by wrapped lines, not by number of options. Very long choices
+-- span pages, retaining their original story index on every fragment.
 function Player:_choices()
   local list=self.story:options()
   local l=self.layout
   local rows=math.max(1,l.maxLines)
-  local pages=math.max(1,math.ceil(#list/rows))
-  self.choicePage=math.max(1,math.min(pages,self.choicePage))
-  local out={}
-  for i=(self.choicePage-1)*rows+1,math.min(#list,self.choicePage*rows) do
-    local o=list[i]
+  local pages={{}}
+  local used=0
+  local gutter=math.min(l.bodyW*.25,l.line*2)
+  for _,o in ipairs(list) do
     local source=self.story:node().options[o.index]
-    out[#out+1]={index=o.index,text=self.locale and self.locale:text(source.textKey,o.text) or o.text}
+    local text=self.locale and self.locale:text(source.textKey,o.text) or o.text
+    local lines=self:_wrap(text,math.max(1,l.bodyW-gutter))
+    if #lines==0 then lines={""} end
+    local offset=1
+    while offset<=#lines do
+      if used>=rows then pages[#pages+1]={};used=0 end
+      local page=pages[#pages]
+      local take=math.min(rows-used,#lines-offset+1)
+      local batch={}
+      for j=offset,offset+take-1 do batch[#batch+1]=lines[j] end
+      page[#page+1]={index=o.index,text=text,lines=batch,row=used,continued=offset>1,
+        more=offset+take<=#lines,gutter=gutter}
+      used=used+take;offset=offset+take
+    end
   end
-  return out,pages
+  self.choicePage=math.max(1,math.min(#pages,self.choicePage))
+  return pages[self.choicePage],#pages
 end
 function Player:draw()
   assert(not self.closed)
@@ -221,7 +236,11 @@ function Player:draw()
     elseif n.kind=="choice" then
       local list,pages=self:_choices()
       for i,o in ipairs(list) do
-        g.printf(i..". "..o.text,l.bodyX,l.bodyY+(i-1)*l.line,l.bodyW)
+        local y=l.bodyY+o.row*l.line
+        g.printf(i..".",l.bodyX,y,math.max(1,o.gutter))
+        for j,line in ipairs(o.lines) do
+          g.printf(line,l.bodyX+o.gutter,y+(j-1)*l.line,math.max(1,l.bodyW-o.gutter))
+        end
       end
       if pages>1 then g.printf("<  "..self.choicePage.."/"..pages.."  >",l.bodyX,l.y+l.h-l.pad-l.line,l.bodyW,"center") end
     elseif n.kind=="end" then g.printf("Fim / End",l.bodyX,l.bodyY,l.bodyW) end
@@ -266,8 +285,10 @@ function Player:dispatch(event,...)
       local l=self.layout
       if d>=l.bodyX and d<l.bodyX+l.bodyW then
         if e>=l.bodyY and e<l.bodyY+l.maxLines*l.line then
-          local o=self:_choices()[math.floor((e-l.bodyY)/l.line)+1]
-          if o then return self:choose(o.index) end
+          local row=math.floor((e-l.bodyY)/l.line)
+          for _,o in ipairs(self:_choices()) do
+            if row>=o.row and row<o.row+#o.lines then return self:choose(o.index) end
+          end
         elseif e>=l.y+l.h-l.pad-l.line and e<l.y+l.h then
           self.choicePage=self.choicePage+(d<self.width/2 and -1 or 1);self:_choices()
         end
@@ -302,6 +323,10 @@ function Player:save(index)
   if not success then return false,tostring(ok) end
   return ok,reason
 end
+function Player:inspectSlot(index)
+  assert(not self.closed and self.slots,"story saves unavailable")
+  return self.slots:inspect(index,self.story,function(d) return self:_validatePresentation(d) end)
+end
 function Player:load(index)
   assert(not self.closed and self.slots,"story saves unavailable")
   -- Prepare independent story/host/stage; keep current state on failure.
@@ -319,19 +344,39 @@ function Player:load(index)
   local prepared,err=pcall(function()
     initStory(candidate,candidate.story,candidate.host)
     candidate.playback:restoreSeen(candidate.story);candidate:_settle(true)
+    -- Independent mixer; never stop the active mixer during preparation.
+    if self.audio then
+      local mixer=Audio.new(self.audio.factory)
+      candidate.audio=mixer
+      mixer.master=self.audio.master
+      mixer.channels=cloneMap(self.audio.channels)
+      mixer.maxEffects=self.audio.maxEffects
+      if candidate.host.active then
+        mixer:pause("music")
+        local m=candidate.musicDirective
+        if m then mixer:play("music",m.asset,{volume=m.volume,loop=m.loop}) end
+      else candidate:_audioSync(true) end
+    end
   end)
-  if not prepared then pcall(candidate.host.close,candidate.host);if candidate.stage then pcall(candidate.stage.setView,candidate.stage,{},true) end;return false,tostring(err) end
-  self.host:close();self.stage:setView({},true)
-  if self.audio then self.audio:stopAll();self.audioRevision=nil end
-  for _,k in ipairs({"host","story","stage","dialogue","playback","layout","camera","choicePage","gameRevision","gameNode","musicDirective"}) do self[k]=candidate[k] end
-  if self.audio then
-    if self.host.active then
-      self.audio:pause("music")
-      local m=self.musicDirective
-      if m then self.audio:play("music",m.asset,{volume=m.volume,loop=m.loop}) end
-    else self:_audioSync(true) end
+  if not prepared then
+    pcall(candidate.host.close,candidate.host)
+    if candidate.stage then pcall(candidate.stage.setView,candidate.stage,{},true) end
+    if candidate.audio then pcall(candidate.audio.stopAll,candidate.audio) end
+    return false,tostring(err)
   end
-  return true,backup
+  local oldHost,oldStage,oldAudio=self.host,self.stage,self.audio
+  for _,k in ipairs({"host","story","stage","dialogue","playback","layout","camera","choicePage","gameRevision","gameNode","musicDirective","audio","audioRevision"}) do self[k]=candidate[k] end
+  -- Commit first, then attempt all cleanup. A cleanup error is a warning,
+  -- not a claim that the already committed load was rolled back.
+  local warning
+  local function attempt(fn,obj,...)
+    local ok,reason=pcall(fn,obj,...)
+    if not ok and warning==nil then warning=tostring(reason) end
+  end
+  attempt(oldHost.close,oldHost)
+  attempt(oldStage.setView,oldStage,{},true)
+  if oldAudio then attempt(oldAudio.stopAll,oldAudio) end
+  return true,backup,warning
 end
 function Player:close()
   if self.closed then return end

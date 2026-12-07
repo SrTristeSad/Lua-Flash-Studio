@@ -17,7 +17,7 @@ O foco é a execução de visual novels e gameplay 2D independente em Lua/LÖVE.
 - [ ] Auditoria de compatibilidade Lua 5.1/5.4 e LÖVE 11.5, testes reais gráficos/físicos, demonstrações integradas, documentação de API, regressões e limites.
 - [ ] Candidato Core 1.0: CI verde no HEAD, nenhum defeito bloqueante conhecido, documentação de execução e relatório de auditoria; homologação em dispositivos físicos explicitamente identificada se indisponível.
 
-Primeira passagem de auditoria (0.9.16): validação estrutural de checkpoints, limites de variáveis/contatos, códigos de entrada e cleanup; relatório em [CORE_AUDIT.md](CORE_AUDIT.md). CI verde 47932402240. Segunda passagem (0.9.17): orçamentos de cache, áudio, recuperação gráfica e microbenchmark informativo; CI verde 47932816297. Terceira passagem (0.9.18): persistência de música, validação UTF-8, viewport e carga de 32 peers em memória; CI pendente.
+Primeira passagem de auditoria (0.9.16): validação estrutural de checkpoints, limites de variáveis/contatos, códigos de entrada e cleanup; relatório em [CORE_AUDIT.md](CORE_AUDIT.md). CI verde 47932402240. Segunda passagem (0.9.17): orçamentos de cache, áudio, recuperação gráfica e microbenchmark informativo; CI verde 47932816297. Terceira passagem (0.9.18): persistência de música, validação UTF-8, viewport e carga de 32 peers em memória; CI verde 47933596960. Quarta passagem (0.9.19): paginação, load com mixer candidato, smoke do launcher e documentação; CI pendente. Ver [critérios de liberação](CORE_RELEASE_GATE.md).
 
 ## Decisões e bloqueios
 - Nenhuma aprovação necessária nesta etapa. Rig utiliza transformações rígidas (translação/rotação), sem escala de osso; escala de objeto continua disponível.

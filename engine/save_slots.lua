@@ -68,7 +68,7 @@ function Slots:load(index,story,prepare,validatePresentation)
     local valid,s,game,presentation=validate(self.fs.read(file..suffix),self.storyId,story,validatePresentation)
     if valid then
       local ready,candidate=true,nil
-      if game then
+      if game~=nil then
         ready=false
         if type(prepare)=="function" then
           ready,candidate=pcall(prepare,game,story.nodes[s.current].scene)

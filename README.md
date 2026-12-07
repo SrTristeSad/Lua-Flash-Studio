@@ -2,7 +2,7 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.9.18 experimental
+## Core 0.9.19 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -40,13 +40,13 @@ Player de projetos integrado: ProjectPlayer carrega manifesto, preflight de recu
 
 Cenas do manifesto podem configurar câmera, mapa, bindings, botões virtuais, física Box2D (caixa/círculo) e eventos de colisão. O importador de mídia recebe bytes de arquivo selecionado e adaptador confiável de validação e criação exclusiva; retorna um novo manifesto sem sobrescrever o anterior. Interface de seleção de arquivos e adaptador de armazenamento do editor ainda não incluídos.
 
-Apresentação declarativa de narrativas: tema, catálogos de tradução, áudio por nó e atores articulados com peças rígidas de imagem e timelines esqueléticas. O player usa backend de áudio opcional e pausa música durante jogos independentes. Rig com malha deformável segue disponível na API Lua.
+Apresentação declarativa de narrativas: tema, catálogos de tradução, áudio por nó e atores articulados com peças rígidas de imagem e timelines esqueléticas. O player usa backend de áudio opcional e pausa música durante jogos independentes. Rig com malha deformável disponível por manifesto e API Lua.
 
 Cenas podem declarar HUD com botões que emitem eventos, barras e rótulos ligados a variáveis, colisores de camadas sólidas e juntas físicas. Personagens aceitam malhas com pesos por vértice. Adaptador LÖVE valida imagens e abertura/primeiro bloco de áudio importado; escrita exclusiva ainda deve ser fornecida pelo host.
 
 Rede experimental para desenvolvimento local: instale LuaSocket e execute `lua examples/network_server.lua` e, em outro terminal, `lua examples/network_client.lua`. TCP sem criptografia/autenticação, por padrão apenas localhost; não é servidor público pronto. Reconexão explícita inicia nova sessão e recebe snapshot completo.
 
-Auditoria em andamento (três passagens): [relatório e pendências](docs/CORE_AUDIT.md). Ainda não é candidato 1.0.
+Auditoria em andamento (quatro passagens): [relatório e pendências](docs/CORE_AUDIT.md). Ainda não é candidato 1.0.
 
 Microbenchmark CPU/heap Lua (informativo): `lua tests/benchmark_core.lua`. Cache de recursos tem orçamentos configuráveis; não representa toda a memória do processo.
 
@@ -55,6 +55,6 @@ Com LÖVE 11.5 instalado, na raiz do projeto: `love .`
 A demonstração aceita Enter/Espaço, 1/2 ou clique/toque. O primeiro toque conclui a digitação, os seguintes percorrem as páginas e avançam a história. F5 ou botão Salvar salva; F9 ou botão Carregar carrega, inclusive no desafio demonstrativo. Tab troca slot, A alterna auto, S alterna skip de falas já lidas, H abre histórico, L alterna idioma; há controles equivalentes por toque. Os slots antigos da demo (demo) não são migrados automaticamente. No minijogo, use as setas esquerda/direita e espaço, os botões de toque ou direcional/analógico esquerdo e A do gamepad. Alcance a área verde em 30 segundos para vencer.
 Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/narrative_test.lua` , `lua tests/presentation_test.lua` , `lua tests/novel_features_test.lua` e `lua tests/map_test.lua` (Lua 5.1 ou 5.4). Execute também `lua tests/rig_test.lua`, `lua tests/rig_timeline_test.lua`, `lua tests/game_save_test.lua` `lua tests/project_test.lua` `lua tests/visual_events_test.lua` e `lua tests/action_input_test.lua`.
 
-[Arquitetura](docs/ARCHITECTURE.md) · [Checklist de conclusão do núcleo](docs/CORE_ROADMAP.md)
+[Arquitetura](docs/ARCHITECTURE.md) · [Guia de API](docs/CORE_API.md) · [Checklist](docs/CORE_ROADMAP.md) · [Critérios de liberação](docs/CORE_RELEASE_GATE.md)
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
