@@ -13,10 +13,9 @@ local Renderer=require("engine.renderer")
 local Stage=require("engine.novel_stage")
 local Dialogue=require("engine.dialogue")
 local Assets=require("examples.novel_assets")
-local Game=require("examples.platform_game")
-local Controls=require("engine.virtual_controls")
-local game
-local gameTouch=Controls.new({{action="left",x=.03,y=.84,w=.28,h=.14},{action="right",x=.36,y=.84,w=.28,h=.14},{action="jump",x=.69,y=.84,w=.28,h=.14}})
+local Host=require("engine.game_host")
+local Platform=require("examples.platform_runtime")
+local host
 local engine,story,camera,input,session,stage,renderer,dialogue,font,layout
 local message=""
 local playback,locale,theme,audio,slots
@@ -49,8 +48,9 @@ local function resize(w,h)
   layout=Dialogue.layout(w,h,font:getHeight())
 end
 function love.load()
-  love.window.setTitle("Lua-Flash Studio | Core 0.7")
+  love.window.setTitle("Lua-Flash Studio | Core 0.7.1")
   engine=Core.new();input=Input.new()
+  host=Host.new({physics=love.physics});host:register("challenge",Platform.new)
   engine:scene("intro");engine:scene("challenge");engine:load("intro")
   local resources=Resources.new(love.graphics)
   stage=Stage.new(resources,Assets.register(resources,love.graphics,love.image))
@@ -88,15 +88,22 @@ function love.load()
   resize(love.graphics.getDimensions());sync(true)
 end
 function love.resize(w,h)
-  if stage and w>0 and h>0 then resize(w,h);sync(true) end
+  if stage and w>0 and h>0 then
+    if session.active then host:dispatch("resize",w,h) else resize(w,h);sync(true) end
+  end
 end
 local function settle(immediate)
   for i=1,100 do
     local n=story:node()
     if n.kind=="branch" or n.kind=="set" or (n.kind=="choice" and #story:options()==0 and n.fallback) then story:advance()
     elseif n.kind=="minigame" then
-      if session:begin() then game=Game.new(engine.active,love.physics);gameTouch:reset() end
-      sync(immediate);return
+      if session:begin() then
+        input:reset();audio:stop("voice")
+        local ok,err=pcall(host.start,host,n.scene,{language=locale.language})
+        if not ok then session:cancel();message=tostring(err) end
+      end
+      if not session.active then sync(immediate) end
+      return
     else sync(immediate);return end
   end
   message="Limite de transições automáticas atingido."
@@ -132,16 +139,17 @@ local function toggleHistory()
   showHistory=not showHistory;historyOffset=0;playback:resetTimer()
 end
 function love.update(dt)
-  if session.active and not showHistory then
-    local axis=(input:isDown("right") and 1 or 0)-(input:isDown("left") and 1 or 0)
-    local jump=input:isDown("space")
-    axis=axis+(gameTouch:down("right") and 1 or 0)-(gameTouch:down("left") and 1 or 0)
-    jump=jump or gameTouch:down("jump")
-    game:control(axis,jump)
-    engine:update(dt)
-    local result=game:result(dt)
-    if result~=nil then game:close();gameTouch:reset();session:finish(result);settle() end
-  elseif not session.active then engine:update(dt) end
+  if session.active then
+    host:update(dt)
+    local done,result=host:takeResult()
+    if done then
+      input:reset()
+      assert(session:finish(result),"cannot return to narrative")
+      resize(love.graphics.getDimensions());settle()
+    end
+    return
+  end
+  engine:update(dt)
   stage:update(dt);audio:update()
   if not showHistory and not session.active then
     dialogue:update(dt)
@@ -149,8 +157,8 @@ function love.update(dt)
   end
 end
 function love.keypressed(key)
+  if session.active then host:dispatch("keypressed",key);return end
   if not input:key(key,true) then return end
-  if session.active then return end
   if key=="h" then toggleHistory();return end
   if showHistory then
     if key=="up" then historyOffset=math.min(historyOffset+1,math.max(0,#playback:history(story,locale)-1))
@@ -202,22 +210,14 @@ local function choiceRect(i)
   local l=layout
   return {x=l.bodyX,y=l.bodyY+(i-1)*(l.line+8),w=l.bodyW,h=l.line+5}
 end
-local function gameControls(w,h)
-  local rects=gameTouch:rects(w,h)
-  for _,r in ipairs(rects) do
-    r.text=r.action=="left" and "<" or r.action=="right" and ">" or (locale.language=="pt" and "Pular" or "Jump")
-  end
-  return rects
-end
 function love.draw()
   local w,h=love.graphics.getDimensions()
   love.graphics.clear(.10,.08,.16)
   if session.active then
-    game:draw(love.graphics,w,h)
-    love.graphics.setFont(font)
-    love.graphics.setColor(theme.text)
-    love.graphics.printf((locale.language=="pt" and "Alcance a área verde! " or "Reach the green area! ")..math.max(0,math.ceil(30-game.elapsed)).."s",8,h-94,w-16,"center")
-    for _,r in ipairs(gameControls(w,h)) do drawButton(r,r.text) end
+    love.graphics.push("all")
+    local ok,err=pcall(host.draw,host,love.graphics,w,h)
+    love.graphics.pop()
+    if not ok then error(err,0) end
     return
   end
   renderer:draw(stage.scene,camera,w,h)
@@ -257,11 +257,8 @@ function love.draw()
 end
 local function pointer(source,id,x,y)
   local w,h=love.graphics.getDimensions()
+  if session.active then host:dispatch("pointer",source,id,"down",x,y,w,h);return end
   input:pointer(source,id,"down",x,y,camera,w,h)
-  if session.active then
-    gameTouch:pointer(source,id,"down",x,y,w,h)
-    return
-  end
   if showHistory then
     if y>=16 and y<52 then toggleHistory()
     elseif y>=h-48 and y<h-16 then
@@ -276,16 +273,42 @@ local function pointer(source,id,x,y)
   elseif inside(layout,x,y) then nextLine() end
 end
 function love.mousepressed(x,y,button,istouch)
-  if button==1 and not istouch then pointer("mouse",button,x,y) end
+  if istouch then return end
+  if session.active or button==1 then pointer("mouse",button,x,y) end
+end
+local function routePointer(source,id,phase,x,y)
+  local w,h=love.graphics.getDimensions()
+  if session.active then host:dispatch("pointer",source,id,phase,x,y,w,h)
+  else input:pointer(source,id,phase,x,y,camera,w,h) end
 end
 function love.mousereleased(x,y,button,istouch)
-  if not istouch then gameTouch:pointer("mouse",button,"up",x,y,love.graphics.getDimensions()) end
-  if not istouch then local w,h=love.graphics.getDimensions();input:pointer("mouse",button,"up",x,y,camera,w,h) end
+  if not istouch then routePointer("mouse",button,"up",x,y) end
+end
+function love.mousemoved(x,y,dx,dy,istouch)
+  if session.active and not istouch then host:dispatch("mousemoved",x,y,dx,dy) end
 end
 function love.touchpressed(id,x,y) pointer("touch",id,x,y) end
-function love.touchreleased(id,x,y)
-  gameTouch:pointer("touch",id,"up",x,y,love.graphics.getDimensions())
-  local w,h=love.graphics.getDimensions();input:pointer("touch",id,"up",x,y,camera,w,h)
+function love.touchreleased(id,x,y) routePointer("touch",id,"up",x,y) end
+function love.touchmoved(id,x,y) routePointer("touch",id,"move",x,y) end
+function love.keyreleased(key)
+  if session.active then host:dispatch("keyreleased",key) else input:key(key,false) end
 end
-function love.keyreleased(key) input:key(key,false) end
-function love.focus(focused) if not focused then input:reset();gameTouch:reset() end end
+function love.gamepadpressed(joystick,button)
+  if session.active then host:dispatch("gamepadpressed",joystick,button) end
+end
+function love.gamepadreleased(joystick,button)
+  if session.active then host:dispatch("gamepadreleased",joystick,button) end
+end
+function love.gamepadaxis(joystick,axis,value)
+  if session.active then host:dispatch("gamepadaxis",joystick,axis,value) end
+end
+function love.wheelmoved(x,y)
+  if session.active then host:dispatch("wheelmoved",x,y) end
+end
+function love.textinput(text)
+  if session.active then host:dispatch("textinput",text) end
+end
+function love.focus(focused)
+  if not focused then input:reset() end
+  if session.active then host:dispatch("focus",focused) end
+end

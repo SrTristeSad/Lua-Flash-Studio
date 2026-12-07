@@ -1,4 +1,4 @@
-# Core 0.7 — arquitetura experimental
+# Core 0.7.1 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -56,6 +56,13 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Colisores convexos de 3 a 8 vértices, categorias e máscara de exclusão Box2D, raycast mais próximo com opção de ignorar corpo e sensores.
 - Demo de plataforma ampliada para 1280 pixels com câmera de 640 pixels e terreno em tiles. Arte provisória; não inclui editor de mapas, importação TMX, mapas infinitos ou terrenos automáticos.
 - Testes de mapa e controles em Lua puro e extensão dos testes reais de física, incluindo integração do objetivo da demo. A rota jogada inteira e a GPU ainda não foram homologadas.
+
+## Jogos independentes 0.7.1
+- GameHost registra fábricas de jogos por ID e cria um Core independente para cada execução. Cada jogo controla suas cenas, atualização, câmera, renderização, HUD e entrada. Não há limite de duração imposto pelo host.
+- O player narrativo suspende atualização e apresentação durante o jogo, encaminha eventos e retoma após resultado escalar (booleano, número ou texto). O host também pode ser usado sem Narrative.
+- A demonstração de plataforma possui seu próprio runtime e controles, com desenho em tela inteira. O tempo de 30 segundos é regra exclusiva da demonstração.
+- Eventos de teclado, toque, mouse, gamepad, texto e resize são encaminhados; cada jogo define o que implementar. O exemplo suporta teclado e toque, não gamepad.
+- Serviços são compartilhados por injeção; scripts Lua são código confiável do criador, não sandbox. Ainda não há save de estado do jogo, importação de módulos externos ou editor visual de controles. A ponte narrativa mantém um ID de cena de entrada registrado no Core narrativo por compatibilidade com StorySession.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.

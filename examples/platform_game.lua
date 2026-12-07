@@ -43,7 +43,7 @@ function Game:result(dt)
 end
 function Game:close() self.off();self.physics:close() end
 function Game:draw(g,w,h)
-  local height=h*.70
+  local height=h
   local ox,oy,scale=self.camera:viewport(w,height)
   g.push("all")
   g.setScissor(ox,oy,640*scale,360*scale)
