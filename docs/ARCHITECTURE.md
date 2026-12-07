@@ -1,4 +1,4 @@
-# Core 0.1 — arquitetura experimental
+# Core 0.2 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -10,15 +10,23 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Cópias isoladas dos módulos de tween e geometria de sprites do Lua-Flash original.
 - Demonstração LÖVE com diálogo e escolha.
 
+## Fundação gráfica 0.2
+- Transformações afins compostas, rotação em radianos, escala e conversão local/mundo.
+- Câmera 2D com zoom, rotação, letterbox e conversão tela/mundo.
+- Cache de imagens e atlas de grade; sprite e animação podem compartilhar quadros.
+- Renderização estável por camada, z e ordem de criação, com isolamento do estado gráfico.
+- Eventos de teclado, mouse e toque; a demonstração usa entrada básica.
+- Testes headless com adaptador gráfico simulado; não equivalem a teste de GPU.
+
 ## Próximos estágios
-1. Recursos, transformações hierárquicas, renderização de sprites, camadas e input unificado.
+1. Integrar renderização ao jogo de exemplo, importador e controles de jogo; validar LÖVE real.
 2. Narrativa: condições, histórico, retorno de minijogos, persistência versionada, localização e UI responsiva.
 3. Física Box2D, câmera, tilemaps, partículas, iluminação, áudio e navegação.
 4. Animação por esqueletos, rigging e deformação de malhas; integração com timeline e estados.
 5. Eventos visuais, scripts opcionais com fronteiras de confiança, editor desktop/mobile, exportadores.
 6. Rede opcional e extensões.
 
-Não incluir editor de desenho vetorial ou sistemas exclusivamente 3D. Não executar código Lua arbitrário de arquivos de projeto não confiáveis. A demonstração não é o editor comercial. O snapshot não é ainda um sistema de save em disco. A hierarquia atual não compõe transformações espaciais.
+Não incluir editor de desenho vetorial ou sistemas exclusivamente 3D. Não executar código Lua arbitrário de arquivos de projeto não confiáveis. A demonstração não é o editor comercial. O snapshot não é ainda um sistema de save em disco. A hierarquia compõe transformações via módulo transform; ainda não há editor, física ou animação esquelética.
 
 ## Reutilização
 Os dois módulos em engine/inherited são cópias do repositório do próprio usuário, Lua-Flash, sem alteração upstream. Não presumir licença de terceiros; revisar avisos e direitos antes de distribuição comercial.

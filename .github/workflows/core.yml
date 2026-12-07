@@ -8,3 +8,4 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y lua5.1 lua5.4
       - run: find . -name '*.lua' -exec luac5.1 -p {} \;
       - run: lua5.1 tests/core_test.lua && lua5.4 tests/core_test.lua
+      - run: lua5.1 tests/graphics_test.lua && lua5.4 tests/graphics_test.lua
