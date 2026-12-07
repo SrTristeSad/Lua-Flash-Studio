@@ -93,7 +93,7 @@ function Player.new(project,options)
   assert(getmetatable(project)==Project,"validated project required")
   local presentation=project:presentation()
   local self=setmetatable({project=project,g=options.graphics,font=options.font,
-    resources=options.resources or Resources.new(options.graphics),theme=Theme.new(options.theme or presentation.theme),
+    resources=options.resources or Resources.new(options.graphics,options.resourceBudget),ownsResources=options.resources==nil,theme=Theme.new(options.theme or presentation.theme),
     factories=cloneMap(options.factories),services=options.services or {},gameOptions=options.gameOptions or {},
     width=dim(options.width or 960),height=dim(options.height or 540),closed=false},Player)
   project:preflight(self.resources)
@@ -317,6 +317,7 @@ function Player:close()
   if self.host then attempt(self.host.close,self.host) end
   if self.stage then attempt(self.stage.setView,self.stage,{},true) end
   if self.scene and self.scene.physics then attempt(self.scene.physics.close,self.scene.physics) end
+  if self.ownsResources then attempt(self.resources.clear,self.resources) end
   if first then error(first,0) end
 end
 return Player

@@ -8,7 +8,8 @@ function A.register(resources,g,image)
   local function make(path,w,h,pixel)
     local data=image.newImageData(w,h)
     data:mapPixel(pixel)
-    resources.images[path]=g.newImage(data)
+    resources:registerImage(path,g.newImage(data))
+    data:release()
   end
   make("demo/room.png",160,90,function(x,y)
     if y>67 then return .25,.19,.28,1 end

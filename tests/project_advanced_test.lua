@@ -23,7 +23,7 @@ local novel={version=1,id="mesh",title="Mesh",entry={kind="story"},
  }}}}}}}},
  story={start="a",nodes={a={kind="say",text="Hi",view={actors={{id="actor"}}},next="end"},["end"]={kind="end"}}}}
 local count=0
-local g={newImage=function() return {} end,newMesh=function()
+local g={newImage=function() return {getDimensions=function() return 20,20 end} end,newMesh=function()
   return {setVertexMap=function() end,setTexture=function() end,release=function() count=count+1 end}
 end}
 local q=Player.new(Project.new(novel),{graphics=g,font={getHeight=function()return 14 end,getWrap=function(_,t)return #t,{t}end}})

@@ -21,9 +21,15 @@ function Audio:setVolume(channel,gain)
 end
 function Audio:stop(channel)
   assert(self.channels[channel]~=nil,"unknown channel")
+  local first
   for i=#self.tracks,1,-1 do
-    if self.tracks[i].channel==channel then self.tracks[i].source:stop();table.remove(self.tracks,i) end
+    if self.tracks[i].channel==channel then
+      local t=table.remove(self.tracks,i)
+      local ok,err=pcall(t.source.stop,t.source)
+      if not ok and first==nil then first=tostring(err) end
+    end
   end
+  if first then error(first,0) end
 end
 function Audio:update()
   for i=#self.tracks,1,-1 do
@@ -37,21 +43,35 @@ function Audio:play(channel,id,options)
   self:update()
   if channel=="music" and not options.restart then
     for _,t in ipairs(self.tracks) do
-      if t.channel==channel and t.id==id then return t.source end
+      if t.channel==channel and t.id==id then
+        t.source:setLooping(options.loop~=false)
+        t.gain=gain;self:_apply(t)
+        return t.source
+      end
     end
   end
   local source=self.factory(id,channel=="music" and "stream" or "static")
   assert(source,"unknown audio asset")
   local track={channel=channel,id=id,source=source,gain=gain}
-  source:setLooping(channel=="music" and options.loop~=false)
-  self:_apply(track)
-  if channel~="effects" then self:stop(channel)
-  else
-    local count,first=0,nil
-    for i,t in ipairs(self.tracks) do if t.channel==channel then count=count+1;first=first or i end end
-    if count>=self.maxEffects then self.tracks[first].source:stop();table.remove(self.tracks,first) end
-  end
-  if self.paused[channel] then track.suspended=true else source:play() end
+  -- Prepare/play the new source before stopping the old one. A failed source
+  -- must not silently interrupt the currently playing music.
+  local ok,err=pcall(function()
+    source:setLooping(channel=="music" and options.loop~=false)
+    self:_apply(track)
+    if self.paused[channel] then track.suspended=true else
+      local playing=source:play()
+      assert(playing~=false,"audio playback rejected")
+    end
+    if channel~="effects" then self:stop(channel)
+    else
+      local count,first=0,nil
+      for i,t in ipairs(self.tracks) do if t.channel==channel then count=count+1;first=first or i end end
+      if count>=self.maxEffects then
+        local old=table.remove(self.tracks,first);old.source:stop()
+      end
+    end
+  end)
+  if not ok then pcall(source.stop,source);error(err,0) end
   self.tracks[#self.tracks+1]=track
   return source
 end
@@ -77,7 +97,9 @@ function Audio:resume(channel)
   assert(self.channels[channel]~=nil,"unknown channel")
   self.paused[channel]=nil
   for _,t in ipairs(self.tracks) do
-    if t.channel==channel and t.suspended then t.source:play();t.suspended=nil end
+    if t.channel==channel and t.suspended then
+      assert(t.source:play()~=false,"audio playback rejected");t.suspended=nil
+    end
   end
 end
 function Audio:isPlaying(channel)
@@ -85,7 +107,12 @@ function Audio:isPlaying(channel)
   return false
 end
 function Audio:stopAll()
-  for _,t in ipairs(self.tracks) do t.source:stop() end
-  self.tracks={};self.paused={}
+  local tracks=self.tracks;self.tracks={};self.paused={}
+  local first
+  for _,t in ipairs(tracks) do
+    local ok,err=pcall(t.source.stop,t.source)
+    if not ok and first==nil then first=tostring(err) end
+  end
+  if first then error(first,0) end
 end
 return Audio

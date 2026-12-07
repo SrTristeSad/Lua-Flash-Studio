@@ -55,16 +55,21 @@ function P:clear()
 end
 function P:draw(g,image)
   g.push("all")
+  local ok,err=pcall(function()
   local c=self.color
+  local iw,ih
+  if image then iw,ih=image:getWidth(),image:getHeight();assert(iw>0 and ih>0,"invalid particle image") end
   for _,p in ipairs(self.particles) do
     local t=p.age/p.life
     local size=self.size+(self.endSize-self.size)*t
     g.setColor(c[1],c[2],c[3],(c[4] or 1)*(1-t))
     if image then
-      g.draw(image,p.x,p.y,0,size/image:getWidth(),size/image:getHeight(),image:getWidth()/2,image:getHeight()/2)
+      g.draw(image,p.x,p.y,0,size/iw,size/ih,iw/2,ih/2)
     else g.circle("fill",p.x,p.y,size/2) end
   end
+  end)
   g.pop()
+  if not ok then error(err,0) end
 end
 function P.weather(kind,w,h)
   assert(kind=="rain" or kind=="snow")

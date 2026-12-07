@@ -22,3 +22,14 @@ Escopo: revisão direcionada de fronteiras de dados, saves, input, filas, lifecy
 - Decoder de mídia não garante limite antes de decodificação; armazenamento exclusivo depende do host. Sem licença de distribuição definida.
 - Testes Linux automatizados não substituem homologação Windows/Android/iOS nem benchmarks em hardware real.
 - Não alterar o Lua-Flash original. Não iniciar editor visual ou declarar 1.0 até regressões e escopo mínimo estarem resolvidos.
+
+
+## Passagem 2 — renderização, áudio e memória (0.9.17)
+
+A versão 0.9.15 passou no CI 47931895644; a 0.9.16 passou no CI 47932402240. A falha de sintaxe da 0.9.14 foi corrigida e sua suíte coberta pelos testes posteriores.
+
+- Cache de imagens e atlas: orçamentos acumulados padrão de 512 imagens, 64 Mi pixels (aprox. 256 MiB em RGBA8 sem mipmaps) e 131072 quads. Configuráveis via Resources.new(graphics,options) ou Player options.resourceBudget. registerImage registra também imagens procedurais. Cache rejeita imagem acima do orçamento após carregamento, não antes do decode; não é medição de VRAM, não inclui meshes/canvases, e clear apenas solta referências, preservando usuários externos. Player limpa somente cache próprio ao fechar. Não mutar images/atlases diretamente.
+- Áudio: mesma música reaproveita playhead mas aplica ganho/loop novos. Fonte nova é preparada e iniciada antes da troca; se preparação ou play falhar, faixa velha permanece. Se stop do backend falhar, não há garantia de rollback físico. stop e stopAll tentam todos os Sources, retiram registros e relançam primeiro erro. Fontes não são explicitamente liberadas porque API retorna objetos ao host; GC mantém referências externas válidas.
+- Partículas: draw restaura pilha gráfica mesmo em erro e lê dimensões da textura uma vez por draw. Luz: feedback detectado antes de resize, shader externo desativado dentro do build; resetCanvases solta referências internas sem invalidar retornos usados pelo host.
+- Teste audit_render_audio_test.lua cobre orçamento, troca de faixa, falha de stop e restauração gráfica. benchmark_core.lua mede CPU/heap Lua de cenas, partículas e A* de forma informativa no CI; sem limiar artificial de tempo. Resultados ainda não coletados neste commit, não confundir com FPS/VRAM ou benchmark de dispositivos.
+- Pendências: stress de rede, testes de transição de player (incluindo áudio de save e viewport), auditoria de textos UTF-8/layout, armazenamento exclusivo de autoria, documentação consolidada, execução em hardware físico. Rede pública e licença permanecem fora da homologação.

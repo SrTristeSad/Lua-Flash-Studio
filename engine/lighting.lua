@@ -38,6 +38,8 @@ function Light:add(def)
   self.lights[#self.lights+1]=def;return def
 end
 function Light:clear() self.lights={} end
+-- Drop internal references, not external canvases returned by build().
+function Light:resetCanvases() self.canvas=nil;self.scratch=nil;self.w=nil;self.h=nil end
 function Light:resize(w,h)
   assert(w%1==0 and h%1==0 and w>=1 and h>=1 and w*h<=16777216,"canvas limit")
   if w==self.w and h==self.h then return end
@@ -54,12 +56,13 @@ function Light:_radial(l)
   g.setShader()
 end
 function Light:build(w,h)
-  local g=self.g;self:resize(w,h);rgb(self.ambient)
+  local g=self.g
   local previous=g.getCanvas()
   assert(previous==nil or (previous~=self.canvas and previous~=self.scratch),"light map feedback")
+  self:resize(w,h);rgb(self.ambient)
   g.push("all")
   local ok,err=pcall(function()
-    g.origin();g.setScissor();g.setCanvas(self.canvas)
+    g.origin();g.setScissor();g.setShader();g.setCanvas(self.canvas)
     g.clear(self.ambient[1],self.ambient[2],self.ambient[3],1)
     for _,l in ipairs(self.lights) do
       validate(l)
