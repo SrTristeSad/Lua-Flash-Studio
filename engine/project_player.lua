@@ -11,6 +11,8 @@ local Host=require("engine.game_host")
 local Slots=require("engine.save_slots")
 local Actions=require("engine.action_input")
 local Bridge=require("engine.logic_bridge")
+local Config=require("engine.scene_config")
+local Controls=require("engine.virtual_controls")
 local Player={}
 Player.__index=Player
 local automatic={branch=true,set=true,chapter=true,call=true,["return"]=true}
@@ -77,13 +79,18 @@ function Player.new(project,options)
     if not ok then pcall(self.host.close,self.host);error(err,0) end
   else
     self.scene=entry
-    local cfg=options.scene or {}
+    local cfg=project:sceneConfig(entry.id)
+    -- Explicit trusted host overrides retain the old API.
+    for k,v in pairs(options.scene or {}) do cfg[k]=v end
+    Config.validate(project,entry,cfg)
     self.camera=Camera.new(dim(cfg.width or 640),dim(cfg.height or 360))
     if cfg.map then
       local map,a=project:map(cfg.map)
       self.map=map;self.atlas=self.resources:atlas(a.path,a.frameWidth,a.frameHeight)
     end
     self.actions=Actions.new(cfg.bindings or {})
+    self.controls=Controls.new(cfg.controls or {})
+    Config.attachPhysics(project,entry,cfg,options.physics or self.services.physics)
     if self.scene.logic then
       self.bridge=Bridge.new(self.scene.logic,self.actions,cfg.collisions)
       self.scene.logic:emit("start")
@@ -96,6 +103,7 @@ function Player.fromBytes(bytes,options) return Player.new(Project.decode(bytes)
 function Player:resize(w,h,font)
   assert(not self.closed)
   self.width=dim(w);self.height=dim(h);self.font=font or self.font
+  if self.kind=="scene" then self.controls:reset();self.actions:reset() end
   if self.kind=="story" then
     self.camera=Camera.new(w,h);self.stage:resize(w,h)
     self.layout=Dialogue.layout(w,h,self.font:getHeight())
@@ -155,7 +163,12 @@ function Player:draw()
         end)
         g.pop();if not good then error(reason,0) end
       end
-      self.renderer:draw(self.scene,self.camera,w,h);return
+      self.renderer:draw(self.scene,self.camera,w,h)
+      for _,r in ipairs(self.controls:rects(w,h)) do
+        g.setColor(.15,.2,.3,self.actions:down(r.action) and .95 or .65);g.rectangle("fill",r.x,r.y,r.w,r.h,6,6)
+        g.setColor(1,1,1,1);g.printf(r.action,r.x,r.y+math.max(0,(r.h-self.font:getHeight())/2),r.w,"center")
+      end
+      return
     end
     if self.host.active then self.host:draw(g,w,h);return end
     self.renderer:draw(self.stage.scene,self.camera,w,h)
@@ -188,8 +201,14 @@ function Player:dispatch(event,...)
     elseif event=="gamepadreleased" then self.actions:gamepadButton(a,b,false)
     elseif event=="gamepadaxis" then self.actions:gamepadAxis(a,b,c)
     elseif event=="joystickremoved" then self.actions:disconnect(a)
-    elseif event=="focus" and not a then self.actions:reset()
-    elseif event=="pointer" and a=="mouse" and (c=="down" or c=="up" or c=="cancel") then self.actions:mouseButton(b,c=="down") end
+    elseif event=="focus" and not a then self.controls:reset();self.actions:reset()
+    elseif event=="pointer" then
+      self.controls:pointer(a,b,c,d,e,self.width,self.height)
+      local values={}
+      for _,r in ipairs(self.controls.buttons) do values[r.action]=self.controls:down(r.action) end
+      self.actions:setVirtual(values)
+      if a=="mouse" and (c=="down" or c=="up" or c=="cancel") then self.actions:mouseButton(b,c=="down") end
+    end
     return
   end
   if event=="keypressed" then

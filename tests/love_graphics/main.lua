@@ -36,7 +36,14 @@ local function run()
   ui:add("button",{kind="button",parent="panel",w=.5,h=.5,text="OK"})
   ui:add("bar",{kind="bar",y=.7,h=.2,value=.4})
   ui:draw(g)
-  print("Real LOVE graphics and UI smoke passed")
+  local Project=require("engine.project")
+  local Player=require("engine.project_player")
+  local project=Project.new({version=1,id="graphics-project",title="Graphics",entry={kind="story"},story={
+    start="a",nodes={a={kind="say",text="Project player",next="end"},["end"]={kind="end"}}
+  }})
+  local player=Player.new(project,{graphics=g,font=g.getFont(),width=640,height=360})
+  player:update(.1);player:draw();player:close()
+  print("Real LOVE graphics, UI and project player smoke passed")
 end
 function love.load()
   local ok,err=xpcall(run,debug.traceback)

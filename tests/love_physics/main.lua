@@ -68,7 +68,20 @@ local function run()
   local state=resumed.active.game:snapshot()
   assert(math.abs(state.x-400)<.01 and math.abs(state.y-210)<.01 and math.abs(state.vy+40)<.01 and state.elapsed==7)
   host:close();resumed:update(1/60);resumed:close()
-  print("Real LÖVE Box2D and gameplay checkpoint tests passed")
+  local Project=require("engine.project")
+  local Player=require("engine.project_player")
+  local project=Project.new({version=1,id="physics-project",title="Physics",entry={kind="scene",id="level"},scenes={level={
+    objects={{id="hero",transform={x=20,y=20}},{id="floor",transform={x=20,y=100}}},
+    config={physics={gravityY=900},bodies={hero={width=10,height=10},floor={kind="static",width=100,height=10}},
+      collisions={{phase="begin",a="hero",b="floor",event="land"}}},
+    logic={rules={{event="land",actions={{op="set",var="landed",value=true}}}}}
+  }}})
+  local player=Player.new(project,{graphics={},font={getHeight=function() return 14 end},physics=love.physics})
+  for i=1,120 do player:update(1/60) end
+  assert(player.scene.logic.variables.landed==true)
+  assert(player.scene.physics:grounded("hero"))
+  player:close();assert(not player.scene.physics)
+  print("Real LÖVE Box2D, project physics and gameplay checkpoint tests passed")
 end
 function love.load()
   local ok,err=xpcall(run,debug.traceback)

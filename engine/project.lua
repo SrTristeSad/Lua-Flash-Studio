@@ -5,6 +5,7 @@ local Tilemap=require("engine.tilemap")
 local Narrative=require("engine.narrative")
 local Animation=require("engine.sprite_animation")
 local Logic=require("engine.visual_events")
+local Config=require("engine.scene_config")
 local Project={}
 Project.__index=Project
 local MAGIC="LUAFPROJECT 1\n"
@@ -80,7 +81,7 @@ function Project:_sprite(s)
 end
 function Project:scene(name)
   local d=assert(self.manifest.scenes[id(name)],"unknown scene")
-  fields(d,{objects=true,logic=true})
+  fields(d,{objects=true,logic=true,config=true})
   local scene=Scene.new(name)
   for _,o in ipairs(array(d.objects,2048)) do
     fields(o,{id=true,parent=true,enabled=true,transform=true,sprite=true})
@@ -101,7 +102,12 @@ function Project:scene(name)
     end
   end
   if d.logic then scene.logic=Logic.new(scene,d.logic) end
+  if d.config then Config.validate(self,scene,d.config) end
   return scene
+end
+function Project:sceneConfig(name)
+  local d=assert(self.manifest.scenes[id(name)],"unknown scene")
+  return clone(d.config or {})
 end
 function Project:map(name)
   local d=assert(self.manifest.maps[id(name)],"unknown map")
