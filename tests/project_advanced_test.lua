@@ -20,7 +20,7 @@ local novel={version=1,id="mesh",title="Mesh",entry={kind="story"},
  asset="skin",vertices={{x=0,y=0,u=0,v=0,weights={{bone="root",weight=1}}},
  {x=10,y=0,u=1,v=0,weights={{bone="root",weight=1}}},
  {x=0,y=10,u=0,v=1,weights={{bone="root",weight=1}}}},triangles={1,2,3}
- }}}}}}},
+ }}}}}}}},
  story={start="a",nodes={a={kind="say",text="Hi",view={actors={{id="actor"}}},next="end"},["end"]={kind="end"}}}}
 local count=0
 local g={newImage=function() return {} end,newMesh=function()

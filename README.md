@@ -2,7 +2,7 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.9.14 experimental
+## Core 0.9.15 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -34,7 +34,7 @@ Controles por ações independentes por runtime: teclado, mouse, toque virtual, 
 
 UI 2D opcional por runtime: painéis, rótulos, botões e barras, com âncoras responsivas, hierarquia, captura de ponteiro e tema. O desafio usa HUD de tempo e botões de save/load. Host permite pausa explícita de atualização sem bloquear desenho; mixer oferece pausa/retomada por canal.
 
-Extensões Lua confiáveis com dependências e limpeza reversa, diagnóstico em memória e inspeção de objetos/cenas. Infraestrutura opcional de multiplayer: protocolo de mensagens versionado e limitado, validação de schema e transporte loopback em memória. Não há servidor ou conexão de internet nesta versão; modo offline não depende de rede.
+Extensões Lua confiáveis com dependências e limpeza reversa, diagnóstico em memória e inspeção de objetos/cenas. Infraestrutura opcional de multiplayer: protocolo de mensagens versionado e limitado, validação de schema e transporte loopback em memória. O transporte TCP opcional usa LuaSocket e snapshots autoritativos; modo offline não depende de rede.
 
 Player de projetos integrado: ProjectPlayer carrega manifesto, preflight de recursos, palco, diálogo, escolhas, fluxo narrativo, GameHost e checkpoints, ou cena 2D com renderização e eventos de entrada. Execute `love . --project-demo` para um exemplo declarativo sem arte externa ou `love . --project` com project.lfs na raiz do filesystem LÖVE. Somente fábricas confiáveis registradas pelo host são executadas (launcher inclui challenge). A demonstração anterior permanece em `love .`.
 
@@ -43,6 +43,8 @@ Cenas do manifesto podem configurar câmera, mapa, bindings, botões virtuais, f
 Apresentação declarativa de narrativas: tema, catálogos de tradução, áudio por nó e atores articulados com peças rígidas de imagem e timelines esqueléticas. O player usa backend de áudio opcional e pausa música durante jogos independentes. Rig com malha deformável segue disponível na API Lua.
 
 Cenas podem declarar HUD com botões que emitem eventos, barras e rótulos ligados a variáveis, colisores de camadas sólidas e juntas físicas. Personagens aceitam malhas com pesos por vértice. Adaptador LÖVE valida imagens e abertura/primeiro bloco de áudio importado; escrita exclusiva ainda deve ser fornecida pelo host.
+
+Rede experimental para desenvolvimento local: instale LuaSocket e execute `lua examples/network_server.lua` e, em outro terminal, `lua examples/network_client.lua`. TCP sem criptografia/autenticação, por padrão apenas localhost; não é servidor público pronto. Reconexão explícita inicia nova sessão e recebe snapshot completo.
 
 ### Executar
 Com LÖVE 11.5 instalado, na raiz do projeto: `love .`

@@ -1,4 +1,4 @@
-# Core 0.9.14 — arquitetura experimental
+# Core 0.9.15 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -189,6 +189,12 @@ sm:trigger("greet")
 - rig.meshes lista {asset,vertices,triangles}, imagens comuns, UV normalizado, pesos 1..4 por vértice; até 32 malhas e 8192 vértices somados por rig, partes rígidas opcionais. Desenha partes rígidas e depois malhas. GPU mesh independente por instância, descarte no Stage; Skin:build libera mesh em erro de configuração. Sem IK/estado declarativo.
 - MediaLove.adapter(love,createExclusive) usa FileData, ImageData e Sound Decoder. Valida dimensões de imagem (até 8192 por eixo e 16 MP após decodificar), divisibilidade/limite de atlas, duração e primeiro bloco de áudio (não valida todos os frames). Não garante limite de memória do decodificador antes da abertura. Writer exclusivo continua responsabilidade do host; sem seletor de arquivos ou garantia de atomicidade da API LÖVE.
 - Testes de HUD, captura, malhas e ciclo de vida simulado, Box2D real para tiles/juntas e decodificação PNG real. Validação de áudio real e dispositivo físico pendentes.
+
+## Transporte TCP e sincronização 0.9.15
+- NetTCP usa LuaSocket fornecido explicitamente; não há require de socket no núcleo offline. TCP.listen(socket,port,host) default 127.0.0.1, porta 0 permite testes; accept não bloqueia. TCP.connect(socket,host,port,timeout) tentativa explícita com timeout de 2s por padrão; DNS pode exceder timeout, não chamar no update. Endpoint usa prefixo big-endian 4 bytes, payload 1..16384, buffer de leitura parcial, até 64 frames em saída e 8 chamadas send por flush. receive bombeia fila de saída. Erro fatal fecha socket.
+- NetSync.server({snapshot,validateInput,input,disconnected}) suporta até 32 conexões; attach cria peer novo e snapshot inicial, poll processa até 16 mensagens por peer, publish envia snapshot completo com tick crescente e desconecta fila saturada. Jogo decide cadência, estado e regras; cliente envia comandos, não estado autoritativo. Callbacks confiáveis e determinísticos; limites de taxa por tempo e anti-cheat são responsabilidade da aplicação. NetSync.client(validator), connect(transport), input(command), poll(), snapshot(), close(); novo connect descarta estado velho e recebe snapshot integral, sem identidade persistente ou retentativa automática.
+- Exemplos de servidor/cliente localhost e CI com LuaSocket, duas conexões sucessivas, rejeição de comando, fragmentação de frame e estado autoritativo. TCP confiável/ordenado, sem TLS, login, matchmaking, NAT traversal, heartbeat, interpolação/predição ou proteção de produção. Não expor a rede pública sem camada de segurança e controle de abuso.
+- Corrigida chave ausente no teste project_advanced_test.lua da versão 0.9.14; CI agora usa xargs para propagar falhas de sintaxe (find -exec anterior não propagava corretamente).
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
