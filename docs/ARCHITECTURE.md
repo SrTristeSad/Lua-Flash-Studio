@@ -1,4 +1,4 @@
-# Core 0.9.1 — arquitetura experimental
+# Core 0.9.2 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -101,6 +101,12 @@ local sm=State.new(t,{
 scene:attach("actor","animationState",sm)
 sm:trigger("greet")
 ```
+
+## Rig no palco narrativo 0.9.2
+- Expressões de personagens podem usar `{width=64,height=112,rigFactory=function(resources) ... end}` em catálogos Lua confiáveis. A fábrica retorna uma instância nova de Rig, um Timeline ou State opcional e uma função de liberação opcional, sem compartilhar pose entre atores. O rig deve ter origem no centro inferior e dimensões de referência em pixels.
+- O palco aplica escala, movimento, z e fade ao rig como aos sprites; preserva instâncias enquanto a expressão não muda e libera recursos ao trocar expressão ou ao terminar a saída do ator. A função de liberação é responsabilidade da fábrica e deve ser segura e não lançar erros. Para malhas, ela deve chamar Skin:release.
+- `Stage:trigger(actorId,event)` encaminha eventos ao State ativo, se houver. Não executa código proveniente de arquivos declarativos não confiáveis; a fábrica é registrada pelo criador. O estado temporal da animação não é persistido no save narrativo.
+- Exemplo procedural de Sofia acenando após vitória no minijogo, sem mudar a API dos sprites. Teste de integração cobre instâncias independentes, transições, liberação e retorno a sprites. Homologação visual em dispositivo físico ainda pendente.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.

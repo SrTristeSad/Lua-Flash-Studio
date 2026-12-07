@@ -26,6 +26,45 @@ assert(not pcall(s.setView,s,{actors={{id="missing"}}}))
 assert(s.entries["actor:a"]==a)
 s:setView({duration=.5});s:update(.25);near(a.alpha,.5)
 s:update(.25);assert(not s.entries["actor:a"] and not s.scene.objects["actor:a"])
+-- Trusted rig factories integrate with the existing sprite stage.
+local Skeleton=require("engine.skeleton")
+local Rig=require("engine.rig")
+local Timeline=require("engine.rig_timeline")
+local State=require("engine.animation_state")
+local builds,releases=0,0
+local rigAsset={width=100,height=200,rigFactory=function(res)
+  builds=builds+1
+  local sk=Skeleton.new({{id="root"}})
+  local rig=Rig.new(sk);rig:addImage("root",res:image("rig"))
+  local t=Timeline.new(sk,{idle={duration=1},wave={duration=1,loop=false,tracks={root={rotation={{time=0,value=0},{time=1,value=1}}}}}})
+  local sm=State.new(t,{idle={clip="idle",events={greet={to="wave"}}},wave={clip="wave"}},"idle")
+  return rig,sm,function() releases=releases+1 end
+end}
+cat.characters.a.expressions.rigged=rigAsset
+cat.characters.b={expressions={default=rigAsset}}
+s:setView({actors={{id="a",expression="rigged"},{id="b"}},duration=0})
+local ra,rb=s.entries["actor:a"],s.entries["actor:b"]
+local rigA,rigB=ra.object.components.rig,rb.object.components.rig
+assert(rigA~=rigB and rigA.skeleton~=rigB.skeleton and builds==2)
+assert(not ra.object.components.sprite and not ra.object.components.animation)
+near(ra.object.components.transform.scaleX,4)
+assert(s:trigger("a","greet") and not s:trigger("b","missing"))
+s:update(.5);near(rigA.skeleton:get("root").rotation,.5);near(rigB.skeleton:get("root").rotation,0)
+s:setView({actors={{id="a",expression="rigged"},{id="b"}},duration=0})
+assert(builds==2 and ra.object.components.rig==rigA)
+s:resize(1000,500);near(ra.object.components.transform.scaleX,2)
+cat.characters.a.expressions.bad={width=100,height=100,rigFactory=function() error("bad rig") end}
+assert(not pcall(s.setView,s,{actors={{id="a",expression="bad"}}}))
+assert(ra.object.components.rig==rigA and releases==0)
+s:setView({actors={{id="a",expression="animated"},{id="b"}},duration=0})
+assert(releases==1 and not ra.object.components.rig and not ra.object.components.rigAnimation)
+assert(ra.object.components.sprite and ra.object.components.animation)
+s:setView({actors={{id="a",expression="rigged"}},duration=.5})
+assert(builds==3)
+s:update(.25);near(rb.object.components.rig.color[4],.5)
+assert(not s:trigger("b","greet"))
+s:update(.25);assert(releases==2 and not s.entries["actor:b"])
+s:setView({},true);assert(releases==3)
 local d=Dialogue.new(2)
 d:setText("Olá",function(t) return {t} end,100,1)
 d:update(1);assert(d:visible()=="Ol")

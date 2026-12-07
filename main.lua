@@ -48,7 +48,7 @@ local function resize(w,h)
   layout=Dialogue.layout(w,h,font:getHeight())
 end
 function love.load()
-  love.window.setTitle("Lua-Flash Studio | Core 0.9.1")
+  love.window.setTitle("Lua-Flash Studio | Core 0.9.2")
   engine=Core.new();input=Input.new()
   host=Host.new({physics=love.physics});host:register("challenge",Platform.new)
   engine:scene("intro");engine:scene("challenge");engine:load("intro")
@@ -79,7 +79,7 @@ function love.load()
     check={kind="branch",when={var="affinity",op="ge",value=10},yes="challenge",no="no"},
     challenge={kind="minigame",scene="challenge",resultVar="won",next="result"},
     result={kind="branch",when={var="won",op="eq",value=true},yes="win",no="lose"},
-    win={kind="say",speaker="Sofia",text="Você venceu!",textKey="win",next="finish",view=view("default",.35,"garden")},
+    win={kind="say",speaker="Sofia",text="Você venceu!",textKey="win",next="finish",view=view("rigged",.35,"garden")},
     lose={kind="say",speaker="Sofia",text="Tente novamente outro dia.",textKey="lose",next="finish",view=view("serious",.65,"garden")},
     no={kind="say",speaker="Sofia",text="Até logo!",textKey="bye",next="finish",view=view("serious")},
     finish={kind="end",view={background="room",actors={}}}
