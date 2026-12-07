@@ -1,4 +1,4 @@
-# Core 0.9.12 — arquitetura experimental
+# Core 0.9.13 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -176,6 +176,12 @@ sm:trigger("greet")
 - Cada scenes[id].config pode conter width/height, map, bindings, controls, physics, bodies e collisions. Project:sceneConfig retorna cópia; ProjectPlayer aplica e permite overrides explícitos do host. Controles usam retângulos normalizados com binding virtual de mesmo nome, estado independente, teclado/mouse/gamepad e toque. Física opcional exige backend; bodies por ID de objeto raiz não escalado, caixa/círculo, propriedades de massa/atrito/damping/sensor. Colisões explícitas entre corpos declarados entram na LogicBridge. O mapa desenha atrás dos sprites; colisores automáticos de tiles, juntas e polígonos declarativos ainda pendentes (API Lua existente disponível).
 - MediaImport.add(project,id,extension,bytes,adapter,options) valida ID, extensão, assinatura inicial, limite 32 MiB e novo manifesto; adapter.validate(bytes,asset) deve decodificar e validar conteúdo/dimensões, adapter.createExclusive(path,bytes) deve criar atomicamente sem sobrescrever, no root confiável. Retorna novo Project e caminho em sucesso; em falha de criação retorna nil/erro. Não modifica definição anterior. Não realiza leitura arbitrária, montagem de pastas, execução de scripts nem seleção de arquivo. Assinatura sozinha não garante integridade; adaptador de mídia real e UI de importação são responsabilidades do editor/host.
 - Testes de configuração, referências, controles, importação com adaptador simulado e integração com Box2D real. Smoke gráfico usa ProjectPlayer com LÖVE; não executa launcher interativo completo. Localização/áudio declarativo, rig e UI por manifesto ainda pendentes.
+
+## Apresentação declarativa 0.9.13
+- presentation={theme,translations,language,fallback} no manifesto 1. Player usa textos traduzidos por textKey/speakerKey e textKey nas escolhas, fallback literal, Player:setLanguage(lang). Tema e idioma podem ser substituídos pelo host. Idioma não persistido automaticamente.
+- Expressão de personagem pode conter {rig={width,height,bones,parts,clips,initial}}. Bones seguem Skeleton; parts {bone,asset,x,y,rotation,scaleX,scaleY,originX,originY} referem imagens (não atlas). Clips seguem RigTimeline. Fábrica interna confiável instancia rig e timeline independentes por ator. Origem do rig deve ser definida pelo autor, normalmente pés em (0,0). Sem malhas, IK ou estados declarativos nesta versão; APIs Lua preservadas.
+- Nó visível pode declarar audio={music={asset,volume,loop},voice={asset,volume},effect={asset,volume}}. music=false para parar, omissão mantém faixa corrente; voz reinicia a cada nó, efeitos tocam na entrada. Player usa backend options.audio ou services.audio; sem backend permanece silencioso. Auto aguarda voz; minigame pausa música e interrompe voz/efeitos. Revisão evita repetir áudio ao redimensionar/traduzir. Load prepara candidato sem áudio e após sucesso reinicia apenas música/voz explicitamente declaradas no nó salvo, sem repetir efeito; não reconstrói música herdada, playhead ou áudio de gameplay. Fechamento para mixer.
+- Teste simulado de tradução, timeline, independência de rig, áudio e auto. UI declarativa, juntas/colisores de mapas, malhas declarativas, mídia real e transporte online ainda pendentes.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.

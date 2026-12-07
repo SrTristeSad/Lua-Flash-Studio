@@ -6,6 +6,7 @@ local Narrative=require("engine.narrative")
 local Animation=require("engine.sprite_animation")
 local Logic=require("engine.visual_events")
 local Config=require("engine.scene_config")
+local Presentation=require("engine.project_presentation")
 local Project={}
 Project.__index=Project
 local MAGIC="LUAFPROJECT 1\n"
@@ -155,7 +156,10 @@ function Project:catalog()
   for name,c in pairs(dict(d.characters or {},256)) do
     fields(c,{expressions=true})
     local expressions={}
-    for expression,v in pairs(dict(c.expressions,128)) do expressions[expression]=self:_expression(v) end
+    for expression,v in pairs(dict(c.expressions,128)) do
+      if v.rig then fields(v,{rig=true});expressions[expression]=Presentation.rig(self,v.rig)
+      else expressions[expression]=self:_expression(v) end
+    end
     assert(next(expressions),"empty character")
     result.characters[name]={expressions=expressions}
   end
@@ -177,6 +181,7 @@ local function validateView(view,catalog)
     if a.z~=nil then num(a.z,-9999,9999) end
   end
 end
+function Project:presentation() return Presentation.settings(self.manifest.presentation) end
 function Project:story()
   local d=assert(self.manifest.story,"project has no story")
   fields(d,{start=true,nodes=true,variables=true})
@@ -187,12 +192,13 @@ function Project:story()
     if n.view then validateView(n.view,catalog) end
     if n.kind=="minigame" then assert(self.manifest.games[n.scene]==true,"undeclared game") end
     if n.kind=="choice" then array(n.options,128) end
+    Presentation.validateAudio(self,n)
   end
   return Narrative.new(clone(d.nodes),d.start,clone(d.variables or {}))
 end
 function Project.new(definition)
   local d=clone(definition)
-  fields(d,{version=true,id=true,title=true,entry=true,assets=true,animations=true,scenes=true,maps=true,story=true,games=true,catalog=true})
+  fields(d,{version=true,id=true,title=true,entry=true,assets=true,animations=true,scenes=true,maps=true,story=true,games=true,catalog=true,presentation=true})
   assert(d.version==1,"unsupported project version");id(d.id)
   assert(type(d.title)=="string" and #d.title>0 and #d.title<=256,"invalid title")
   d.assets=d.assets or {};d.animations=d.animations or {};d.scenes=d.scenes or {};d.maps=d.maps or {};d.games=d.games or {}
@@ -214,6 +220,7 @@ function Project.new(definition)
     end
     assert(a.clips[id(a.initial)],"unknown initial clip")
   end
+  Presentation.settings(d.presentation)
   self:catalog()
   for _,v in pairs(dict(d.games,128)) do assert(v==true,"game declarations must be true") end
   for name in pairs(dict(d.scenes,128)) do self:scene(name) end

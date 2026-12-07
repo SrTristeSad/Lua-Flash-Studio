@@ -19,7 +19,7 @@ function Launcher.install(args)
   end
   local function font(w,h) return love.graphics.newFont(math.max(12,math.min(24,math.floor(math.min(w,h)*.035)))) end
   local w,h=love.graphics.getDimensions()
-  local services={physics=love.physics,save=save,load=load,status=function() return status end}
+  local services={physics=love.physics,audio=love.audio,save=save,load=load,status=function() return status end}
   player=Player.fromBytes(raw,{graphics=love.graphics,font=font(w,h),width=w,height=h,
     filesystem=love.filesystem,factories={challenge=Platform.new},services=services})
   love.window.setTitle(player.project.manifest.title)

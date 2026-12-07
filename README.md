@@ -2,7 +2,7 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.9.12 experimental
+## Core 0.9.13 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -39,6 +39,8 @@ Extensões Lua confiáveis com dependências e limpeza reversa, diagnóstico em 
 Player de projetos integrado: ProjectPlayer carrega manifesto, preflight de recursos, palco, diálogo, escolhas, fluxo narrativo, GameHost e checkpoints, ou cena 2D com renderização e eventos de entrada. Execute `love . --project-demo` para um exemplo declarativo sem arte externa ou `love . --project` com project.lfs na raiz do filesystem LÖVE. Somente fábricas confiáveis registradas pelo host são executadas (launcher inclui challenge). A demonstração anterior permanece em `love .`.
 
 Cenas do manifesto podem configurar câmera, mapa, bindings, botões virtuais, física Box2D (caixa/círculo) e eventos de colisão. O importador de mídia recebe bytes de arquivo selecionado e adaptador confiável de validação e criação exclusiva; retorna um novo manifesto sem sobrescrever o anterior. Interface de seleção de arquivos e adaptador de armazenamento do editor ainda não incluídos.
+
+Apresentação declarativa de narrativas: tema, catálogos de tradução, áudio por nó e atores articulados com peças rígidas de imagem e timelines esqueléticas. O player usa backend de áudio opcional e pausa música durante jogos independentes. Rig com malha deformável segue disponível na API Lua.
 
 ### Executar
 Com LÖVE 11.5 instalado, na raiz do projeto: `love .`

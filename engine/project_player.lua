@@ -13,6 +13,8 @@ local Actions=require("engine.action_input")
 local Bridge=require("engine.logic_bridge")
 local Config=require("engine.scene_config")
 local Controls=require("engine.virtual_controls")
+local Audio=require("engine.audio")
+local Locale=require("engine.localization")
 local Player={}
 Player.__index=Player
 local automatic={branch=true,set=true,chapter=true,call=true,["return"]=true}
@@ -35,11 +37,32 @@ end
 function Player:_wrap(text,width)
   local _,lines=self.font:getWrap(text,width);return lines
 end
+function Player:_audioSync(restoring)
+  if not self.audio then return end
+  local n=self.story:node()
+  if self.audioRevision==self.story.revision then return end
+  self.audioRevision=self.story.revision
+  self.audio:stop("voice")
+  local a=n.audio or {}
+  if a.music==false then self.audio:stop("music")
+  elseif a.music then self.audio:play("music",a.music.asset,{volume=a.music.volume,loop=a.music.loop}) end
+  if a.voice then self.audio:play("voice",a.voice.asset,{volume=a.voice.volume}) end
+  if a.effect and not restoring then self.audio:play("effects",a.effect.asset,{volume=a.effect.volume}) end
+end
+function Player:_line(n)
+  return self.locale and self.locale:line(n) or n.text or ""
+end
+function Player:setLanguage(language)
+  assert(self.locale and not self.closed,"localization unavailable")
+  self.locale:setLanguage(language)
+  if self.kind=="story" and not self.host.active then self:_sync(true) end
+end
 function Player:_sync(immediate)
   local n=self.story:node()
   self.stage:setView(n.view or {},immediate)
-  self.dialogue:setText(n.kind=="say" and n.text or "",function(t,w) return self:_wrap(t,w) end,self.layout.bodyW,self.layout.maxLines)
+  self.dialogue:setText(n.kind=="say" and self:_line(n) or "",function(t,w) return self:_wrap(t,w) end,self.layout.bodyW,self.layout.maxLines)
   self.playback:resetTimer();self.choicePage=1
+  self:_audioSync(false)
 end
 function Player:_settle(immediate)
   for _=1,100 do
@@ -48,6 +71,7 @@ function Player:_settle(immediate)
       assert(self.story:advance(),"invalid automatic story transition")
     elseif n.kind=="minigame" then
       if not self.host.active then self.host:start(n.scene,self.gameOptions) end
+      if self.audio then self.audio:stop("voice");self.audio:stop("effects");self.audio:pause("music") end
       self.gameRevision=self.story.revision;self.gameNode=self.story.current
       self.host:dispatch("resize",self.width,self.height)
       return
@@ -66,17 +90,21 @@ end
 function Player.new(project,options)
   assert(type(options)=="table" and options.graphics and options.font,"graphics and font required")
   assert(getmetatable(project)==Project,"validated project required")
+  local presentation=project:presentation()
   local self=setmetatable({project=project,g=options.graphics,font=options.font,
-    resources=options.resources or Resources.new(options.graphics),theme=Theme.new(options.theme),
+    resources=options.resources or Resources.new(options.graphics),theme=Theme.new(options.theme or presentation.theme),
     factories=cloneMap(options.factories),services=options.services or {},gameOptions=options.gameOptions or {},
     width=dim(options.width or 960),height=dim(options.height or 540),closed=false},Player)
   project:preflight(self.resources)
   local kind,entry=project:openEntry();self.kind=kind
   if kind=="story" then
+    if presentation.translations then self.locale=Locale.new(presentation.translations,options.language or presentation.language,presentation.fallback) end
+    local backend=options.audio or self.services.audio
+    if backend then self.audio=Audio.new(project:audioFactory(backend)) end
     initStory(self,entry,newHost(self))
     if options.filesystem then self.slots=Slots.new(scoped(options.filesystem,project.manifest.id),project.manifest.id,options.slotCount or 3) end
     local ok,err=pcall(self._settle,self,true)
-    if not ok then pcall(self.host.close,self.host);error(err,0) end
+    if not ok then pcall(self.host.close,self.host);if self.audio then self.audio:stopAll() end;error(err,0) end
   else
     self.scene=entry
     local cfg=project:sceneConfig(entry.id)
@@ -129,11 +157,13 @@ function Player:update(dt)
     if done then
       assert(self.story.revision==self.gameRevision and self.story.current==self.gameNode,"story changed during independent game")
       assert(self.story:finishMinigame(result),"invalid game result")
+      if self.audio then self.audio:resume("music") end
       self:_settle(false)
     end
   else
     self.stage:update(dt);self.dialogue:update(dt)
-    if self.playback:update(dt,self.story,self.dialogue,false) then self:_settle(false) end
+    if self.audio then self.audio:update() end
+    if self.playback:update(dt,self.story,self.dialogue,self.audio and self.audio:isPlaying("voice") or false) then self:_settle(false) end
   end
 end
 function Player:_choices()
@@ -144,7 +174,9 @@ function Player:_choices()
   self.choicePage=math.max(1,math.min(pages,self.choicePage))
   local out={}
   for i=(self.choicePage-1)*rows+1,math.min(#list,self.choicePage*rows) do
-    out[#out+1]=list[i]
+    local o=list[i]
+    local source=self.story:node().options[o.index]
+    out[#out+1]={index=o.index,text=self.locale and self.locale:text(source.textKey,o.text) or o.text}
   end
   return out,pages
 end
@@ -175,7 +207,7 @@ function Player:draw()
     local n,l=self.story:node(),self.layout
     g.setColor(self.theme.panel);g.rectangle("fill",l.x,l.y,l.w,l.h,self.theme.radius,self.theme.radius)
     g.setScissor(math.max(0,l.x),math.max(0,l.y),math.max(0,l.w),math.max(0,l.h))
-    g.setColor(self.theme.speaker);g.printf(n.speaker or "",l.bodyX,l.y+l.pad,l.bodyW)
+    g.setColor(self.theme.speaker);g.printf(self.locale and self.locale:speaker(n) or n.speaker or "",l.bodyX,l.y+l.pad,l.bodyW)
     g.setColor(self.theme.text)
     if n.kind=="say" then
       g.printf(self.dialogue:visible(),l.bodyX,l.bodyY,l.bodyW)
@@ -250,6 +282,7 @@ function Player:load(index)
   -- Prepare independent story/host/stage; keep current state on failure.
   local candidate=setmetatable({},Player)
   for k,v in pairs(self) do candidate[k]=v end
+  candidate.audio=nil;candidate.audioRevision=nil
   candidate.host=newHost(self);candidate.story=self.project:story()
   local ok,backup,resumed=self.slots:load(index,candidate.story,function(raw,id)
     return candidate.host:resume(raw,id,self.gameOptions)
@@ -262,12 +295,15 @@ function Player:load(index)
   end)
   if not prepared then pcall(candidate.host.close,candidate.host);return false,tostring(err) end
   self.host:close();self.stage:setView({},true)
+  if self.audio then self.audio:stopAll();self.audioRevision=nil end
   for _,k in ipairs({"host","story","stage","dialogue","playback","layout","camera","choicePage","gameRevision","gameNode"}) do self[k]=candidate[k] end
+  if self.audio and not self.host.active then self:_audioSync(true) end
   return true,backup
 end
 function Player:close()
   if self.closed then return end
   self.closed=true
+  if self.audio then self.audio:stopAll() end
   if self.bridge then self.bridge:close() end
   if self.host then self.host:close() end
   if self.stage then self.stage:setView({},true) end
