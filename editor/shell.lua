@@ -1,6 +1,7 @@
 -- Provisional desktop UI implemented with LÖVE primitives. No engine changes.
 local Text=require("engine.text")
 local StageView=require("editor.stage_view")
+local Tools=require("editor.stage_tools")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
@@ -9,11 +10,11 @@ local function inside(r,x,y) return r and x>=r.x and y>=r.y and x<r.x+r.w and y<
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
 function Shell.new(controller,options)
   return setmetatable({c=controller,g=options.graphics,font=options.font,options=options,
-    stageView=StageView.new(),width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
+    stageView=StageView.new(),zoom=1,panX=0,panY=0,tool="move",snap=false,width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
 end
 function Shell:resize(w,h)
   if self.closed then return end
-  self.width=w;self.height=h;self.drag=nil;self.hits={}
+  self.width=w;self.height=h;self.drag=nil;self.pan=nil;self.hits={}
   if self.c.preview.player then self.c.preview.player:resize(w,h) end
 end
 function Shell:_fill(r,color)
@@ -57,7 +58,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.3  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.5  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -143,23 +144,30 @@ function Shell:_viewport(r)
     return
   end
   local cfg=s.config or {};local w,h=cfg.width or 640,cfg.height or 360
-  local scale=math.min((r.w-24)/w,(r.h-32)/h)
-  if scale<=0 then return end
-  local view={x=r.x+(r.w-w*scale)/2,y=r.y+(r.h-h*scale)/2,w=w*scale,h=h*scale,scale=scale}
+  if self.viewDoc~=self.c:document() or self.viewScene~=self.c.sceneId then
+    self.zoom=1;self.panX=0;self.panY=0
+    self.viewDoc=self.c:document();self.viewScene=self.c.sceneId;self.drag=nil
+  end
+  local view=Tools.view(r,w,h,self.zoom,self.panX,self.panY)
+  if not view then return end
+  local scale=view.scale
   self.view=view
+  local clip=view.clip
+  self.g.setScissor(clip.x,clip.y,clip.w,clip.h)
   self:_fill(view,"bg")
-  self.g.setScissor(view.x,view.y,view.w,view.h)
   self.g.setColor(colors.bar)
   local step=math.max(32,math.ceil(20/scale/32)*32)
-  for x=0,w,step do self.g.line(view.x+x*scale,view.y,view.x+x*scale,view.y+view.h) end
-  for y=0,h,step do self.g.line(view.x,view.y+y*scale,view.x+view.w,view.y+y*scale) end
+  local x0,y0=Tools.world(view,clip.x,clip.y)
+  local x1,y1=Tools.world(view,clip.x+clip.w,clip.y+clip.h)
+  for x=math.max(0,math.ceil(x0/step)*step),math.min(w,x1),step do self.g.line(view.x+x*scale,view.y,view.x+x*scale,view.y+view.h) end
+  for y=math.max(0,math.ceil(y0/step)*step),math.min(h,y1),step do self.g.line(view.x,view.y+y*scale,view.x+view.w,view.y+y*scale) end
   local rendered,reason=pcall(self.stageView.draw,self.stageView,self.c,self.g,view,w,h)
   if not rendered then self.c.status="Viewport: "..tostring(reason) end
-  self.g.setScissor(view.x,view.y,view.w,view.h)
+  self.g.setScissor(clip.x,clip.y,clip.w,clip.h)
   local objects=self.c:worldObjects()
   for _,o in ipairs(objects) do
     local x,y=view.x+o.matrix.tx*scale,view.y+o.matrix.ty*scale
-    if self.drag and self.drag.id==o.id then x=self.drag.x;y=self.drag.y end
+    if self.drag and self.drag.id==o.id and self.drag.mode=="move" then x=self.drag.previewX or x;y=self.drag.previewY or y end
     local selected=self.c.selection.kind=="object" and self.c.selection.id==o.id
     self.g.setColor(colors[selected and "accent" or o.enabled and "muted" or "button"])
     self.g.rectangle("line",x-8,y-8,16,16);self.g.line(x-12,y,x+12,y);self.g.line(x,y-12,x,y+12)
@@ -167,7 +175,16 @@ function Shell:_viewport(r)
     self.markers[#self.markers+1]={id=o.id,x=x,y=y}
   end
   self.g.setScissor()
-  self:_text(self.c.sceneId.."  |  "..w.." x "..h,r.x+8,r.y+4,"muted")
+  local items={{"Move","move"},{"Rotate","rotate"},{"Scale","scale"},{"Snap","snap"},{"Fit","fit"}}
+  local bw=math.min(60,(r.w-8)/#items-2)
+  for i,t in ipairs(items) do
+    local mode=t[2]
+    self:_button(rect(r.x+4+(i-1)*(bw+2),r.y+1,bw,24),t[1],function()
+      if mode=="snap" then self.snap=not self.snap
+      elseif mode=="fit" then self.zoom=1;self.panX=0;self.panY=0
+      else self.tool=mode end
+    end,self.tool==mode or (mode=="snap" and self.snap))
+  end
 end
 function Shell:draw()
   if self.closed then return end
@@ -176,7 +193,7 @@ function Shell:draw()
   local ok,err=pcall(function()
     g.origin();g.setScissor();g.setFont(self.font);g.clear(colors.bg)
     local w,h=self.width,self.height
-    if w<640 or h<400 then self:_text("Resize window to at least 640 x 400",8,8);return end
+    if w<640 or h<400 then self.view=nil;self.markers={};self:_text("Resize window to at least 640 x 400",8,8);return end
     self:_toolbar()
     local side=math.floor(math.min(240,w*.26));local inspector=math.floor(math.min(240,w*.25))
     self.browser=rect(0,64,side,h-88)
@@ -203,8 +220,19 @@ function Shell:importFile(filename,bytes)
   local name=filename:match("[^/\\\\]+$") or filename
   name=name:gsub("%.[^.]+$",""):gsub("[^A-Za-z0-9_%-]","_"):sub(1,64)
   self:_prompt("Asset ID",name,function(id)
-    local adapter=self.options.mediaAdapter(self.c.workspace.storage)
-    if self.c:importAsset(id,ext,bytes,adapter) then self:_setTab("asset");self.c:select("asset",id) end
+    local function finish(options)
+      local adapter=self.options.mediaAdapter(self.c.workspace.storage)
+      if self.c:importAsset(id,ext,bytes,adapter,options) then self:_setTab("asset");self.c:select("asset",id) end
+    end
+    local kind=ext:lower()
+    if kind=="png" or kind=="jpg" or kind=="jpeg" then
+      self:_prompt("Atlas frame W x H (empty = image)","",function(value)
+        if value=="" then finish();return end
+        local fw,fh=value:match("^(%d+)%s*[xX]%s*(%d+)$")
+        if not fw then self.c.status="Use WIDTH x HEIGHT";return end
+        finish({frameWidth=tonumber(fw),frameHeight=tonumber(fh)})
+      end)
+    else finish() end
   end)
   return true
 end
@@ -237,36 +265,69 @@ function Shell:keypressed(key,ctrl,shift)
   if ctrl and key=="s" then return self.c:save()
   elseif ctrl and key=="z" then return self.c:history(shift==true)
   elseif ctrl and key=="y" then return self.c:history(true)
-  elseif key=="f6" then return self:_preview() end
+  elseif key=="f6" then return self:_preview()
+  elseif key=="escape" then self.drag=nil;self.pan=nil
+  elseif key=="g" then self.tool="move"
+  elseif key=="r" then self.tool="rotate"
+  elseif key=="s" and not ctrl then self.tool="scale" end
 end
 function Shell:pointer(phase,x,y,button)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("pointer","mouse",button,phase,x,y,self.width,self.height) end
+  local v=self.view
+  if button==3 then
+    if phase=="down" and not self.modal and v and inside(v.clip,x,y) then self.pan={x=x,y=y,px=self.panX,py=self.panY}
+    elseif phase=="move" and self.pan then self.panX=self.pan.px+x-self.pan.x;self.panY=self.pan.py+y-self.pan.y
+    elseif phase=="up" then self.pan=nil end
+    return
+  end
   if button~=1 then return end
   if phase=="down" then
     for i=#self.hits,1,-1 do local hit=self.hits[i];if inside(hit.r,x,y) then hit.fn();return end end
-    if not self.modal and inside(self.view,x,y) then
-      for i=#self.markers,1,-1 do
-        local m=self.markers[i]
-        if math.abs(x-m.x)<=12 and math.abs(y-m.y)<=12 then
-          self.c:select("object",m.id,self.c.sceneId)
-          self.drag={id=m.id,x=m.x,y=m.y,dx=x-m.x,dy=y-m.y,revision=self.c:document().revision}
-          return
-        end
+    if not self.modal and v and inside(v.clip,x,y) then
+      local wx,wy=Tools.world(v,x,y)
+      local id
+      -- Selected origin and empty objects remain selectable; sprites use actual transformed bounds.
+      for i=#self.markers,1,-1 do local m=self.markers[i]
+        if math.abs(x-m.x)<=12 and math.abs(y-m.y)<=12 then id=m.id;break end
       end
+      id=id or self.stageView:hit(wx,wy)
+      if id and self.c:select("object",id,self.c.sceneId) then
+        local o=self.c:selectedObject()
+        local _,byId=self.c:worldObjects()
+        local parent=o.parent and byId[o.parent].matrix
+        local d,err=Tools.begin(self.tool,o,parent,wx,wy)
+        if d then d.revision=self.c:document().revision;d.doc=self.c:document();d.scene=self.c.sceneId;self.drag=d
+        else self.c.status=err end
+      else self.c.selection:clear() end
     end
-  elseif self.drag and phase=="move" then self.drag.x=x-self.drag.dx;self.drag.y=y-self.drag.dy
+  elseif self.drag and v and phase=="move" then
+    local d=self.drag;local wx,wy=Tools.world(v,x,y)
+    local values=Tools.change(d,wx,wy,self.snap)
+    if values and values.x then
+      local px,py=values.x,values.y
+      if d.parent then
+        px=d.parent.a*values.x+d.parent.c*values.y+d.parent.tx
+        py=d.parent.b*values.x+d.parent.d*values.y+d.parent.ty
+      end
+      d.previewX=v.x+px*v.scale;d.previewY=v.y+py*v.scale
+    end
   elseif self.drag and phase=="up" then
-    local d=self.drag;self.drag=nil;local v=self.view
-    if v and self.c:document().revision==d.revision then
-      self.c:moveWorld(d.id,(x-d.dx-v.x)/v.scale,(y-d.dy-v.y)/v.scale)
+    local d=self.drag;self.drag=nil
+    if v and self.c:document()==d.doc and d.doc.revision==d.revision and self.c.sceneId==d.scene then
+      local wx,wy=Tools.world(v,x,y)
+      local values=Tools.change(d,wx,wy,self.snap)
+      if values then self.c:command("setTransform",d.scene,d.id,values) end
     end
   end
 end
-function Shell:wheel(y)
+function Shell:wheel(y,x,mouseY)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
-  if not self.modal then self.offset=math.max(0,self.offset-y*3) end
+  if self.modal or self.drag or self.pan then return end
+  if x and self.view and inside(self.view.clip,x,mouseY) then
+    self.zoom,self.panX,self.panY=Tools.zoom(self.view,self.zoom,self.panX,self.panY,y,x,mouseY)
+  else self.offset=math.max(0,self.offset-math.floor(y*3)) end
 end
 function Shell:update(dt)
   if not self.closed and self.c.preview.player then self.c.preview.player:update(dt) end

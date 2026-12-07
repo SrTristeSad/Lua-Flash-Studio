@@ -4,6 +4,8 @@ local Resources=require("engine.resources")
 local Renderer=require("engine.renderer")
 local Camera=require("engine.camera")
 local Media=require("editor.media")
+local T=require("engine.transform")
+local Tools=require("editor.stage_tools")
 local View={}
 View.__index=View
 function View.new() return setmetatable({},View) end
@@ -19,9 +21,24 @@ function View:draw(controller,g,v,w,h)
     self.renderer=Renderer.new(g,Resources.new(backend))
   end
   if not self.renderer then return end
-  local camera=Camera.new(w,h)
-  -- Core renderer expects full-screen viewport; adapt viewport origin.
-  function camera:viewport() return v.x,v.y,v.scale end
-  self.renderer:draw(self.scene,camera,v.w,v.h)
+  local clip=v.clip or v
+  local camera=Camera.new(clip.w/v.scale,clip.h/v.scale)
+  camera.x=(clip.x+clip.w/2-v.x)/v.scale
+  camera.y=(clip.y+clip.h/2-v.y)/v.scale
+  function camera:viewport() return clip.x,clip.y,v.scale end
+  self.renderer:draw(self.scene,camera,clip.w,clip.h)
+end
+function View:hit(wx,wy)
+  if not self.renderer or not self.scene then return nil end
+  local entries=self.renderer:list(self.scene)
+  for i=#entries,1,-1 do
+    local e=entries[i];local s=e.sprite
+    local image=self.renderer.resources.images[s.path]
+    if image then
+      local w,h=image:getDimensions()
+      if s.frameWidth then w,h=s.frameWidth,s.frameHeight end
+      if Tools.spriteHit(T.world(self.scene,e.object),s,w,h,wx,wy) then return e.object.id end
+    end
+  end
 end
 return View

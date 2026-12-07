@@ -27,4 +27,7 @@ Comandos de projeto/cenas/objetos/recursos e seleção independente implementado
 Shell desktop funcional provisório em LÖVE: controller, listas, inspetor, viewport de marcadores, edição e preview. Executar love . --editor. Sem design final, sprites na edição ou gerenciador de projetos/importação. CI aprovado 47938256405.
 
 ## Editor 0.4
-Projetos locais separados, backup simples, importação por drop, backends de mídia escopados e sprites estáticos no viewport. CI pendente. Próxima etapa: ferramentas de cena e recursos avançados.
+Projetos locais separados, backup simples, importação por drop, backends de mídia escopados e sprites estáticos no viewport. CI aprovado 47938786883. Próxima etapa: ferramentas de cena e recursos avançados.
+
+## Editor 0.5
+Ferramentas de palco, zoom/pan, snap, seleção por retângulo de sprite, rotação/escala e importação de atlas. CI pendente. Próxima etapa: propriedades de sprite, animações e componentes de cena.

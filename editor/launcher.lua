@@ -15,7 +15,7 @@ function Launcher.install()
     local list=store:list()
     if #list>0 then c:open(list[1]) else c.status="Create a new project or open an existing ID" end
   end
-  love.window.setTitle("Lua-Flash Studio | Editor 0.4")
+  love.window.setTitle("Lua-Flash Studio | Editor 0.5")
   local w,h=love.graphics.getDimensions()
   local shell=Shell.new(c,{graphics=love.graphics,font=love.graphics.newFont(12),width=w,height=h,
     physics=love.physics,audio=love.audio,mediaAdapter=function(storage)return MediaLove.adapter(love,assert(storage.createExclusive))end,factories={challenge=Platform.new},quit=function()love.event.quit()end})
@@ -26,12 +26,14 @@ function Launcher.install()
   love.textinput=function(t)shell:textinput(t)end
   love.mousepressed=function(x,y,b,t)if not t then shell:pointer("down",x,y,b)end end
   love.mousereleased=function(x,y,b,t)if not t then shell:pointer("up",x,y,b)end end
-  love.mousemoved=function(x,y,dx,dy,t)if not t and love.mouse.isDown(1) then shell:pointer("move",x,y,1)end end
-  love.wheelmoved=function(_,y)shell:wheel(y)end
+  love.mousemoved=function(x,y,dx,dy,t)if not t then
+    for _,b in ipairs({1,3}) do if love.mouse.isDown(b) then shell:pointer("move",x,y,b) end end
+  end end
+  love.wheelmoved=function(_,y)local x,my=love.mouse.getPosition();shell:wheel(y,x,my)end
   for _,name in ipairs({"keyreleased","gamepadpressed","gamepadreleased","gamepadaxis","joystickremoved","focus"}) do
     local event=name;love[event]=function(...)
       if shell.closed then return end
-      if event=="focus" and not (...) then shell.drag=nil end
+      if event=="focus" and not (...) then shell.drag=nil;shell.pan=nil end
       if c.preview.player then c.preview.player:dispatch(event,...) end
     end
   end

@@ -22,6 +22,14 @@ local function run()
   encoded:release();data:release()
   assert(c:command("setSprite","main",o.id,{asset="hero"}))
   shell:draw();assert(shell.stageView.renderer.resources.images["assets/hero.png"])
+  local view=shell.view
+  local x,y=view.x+o.transform.x*view.scale,view.y+o.transform.y*view.scale
+  assert(shell.stageView:hit(o.transform.x,o.transform.y)==o.id)
+  shell:wheel(1,x,y);shell:draw();assert(shell.zoom>1)
+  local newView=shell.view
+  assert(math.abs(newView.x+o.transform.x*newView.scale-x)<.01)
+  shell:pointer("down",x,y,3);shell:pointer("move",x+15,y+10,3);shell:pointer("up",x+15,y+10,3)
+  shell:draw();assert(shell.panX~=0)
   assert(c:save())
   shell:keypressed("f6");assert(c.preview.player)
   shell:update(1/60);shell:draw()
