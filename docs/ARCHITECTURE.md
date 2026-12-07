@@ -1,4 +1,4 @@
-# Core 0.9.0 — arquitetura experimental
+# Core 0.9.1 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -79,11 +79,34 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Rig: componente opcional em Scene, imagens rígidas e meshes em ordem de inserção. Renderer aplica câmera, transformações de objeto, cor, camada e z; rig tem prioridade se sprite também existir no objeto. A posse e liberação de Mesh pertencem ao criador.
 - Testes Lua e smoke LÖVE com atualização de Mesh; ainda sem editor, timeline, mistura, estados ou integração ao catálogo do palco narrativo. Não há mudança nos sprites existentes.
 
+## Timeline e estados 0.9.1
+- `engine.rig_timeline`: clips por osso e propriedade local (x, y, rotation), duração em segundos, ângulos em radianos. Keyframes estritamente crescentes, interpolação linear ou step, menor arco para rotação; propriedades sem track usam pose de bind. Antes/depois dos extremos mantém a chave mais próxima. Loop por módulo; última chave pode coincidir com a primeira para suavizar o ciclo.
+- `Timeline.new(skeleton, clips)`, `play(name, fadeSeconds)`, `seek(seconds)`, `update(dt)`, `sample(name,time)`, `isFinished()`. Fade normal avança os dois clips; interrupção captura a pose atual para evitar salto. `paused=true` congela playback.
+- `engine.animation_state`: estados nomeados com clip, transições por evento e ao concluir clip não cíclico. `State.new(timeline, states, initial)`, `trigger(event)`, `enter(state,fade)`. Uma transição automática por atualização; sem avaliação arbitrária de código. Anexar State OU Timeline à Scene, não ambos.
+- Sem mudança em SpriteAnimation. Integração do rig no catálogo narrativo, edição visual, marcadores de timeline e camadas aditivas permanecem pendentes. Testes Lua 5.1/5.4 no CI.
+
+### Exemplo mínimo
+```lua
+local Timeline=require("engine.rig_timeline")
+local State=require("engine.animation_state")
+-- skeleton é a instância usada pelo componente Rig.
+local t=Timeline.new(skeleton,{
+  idle={duration=2,tracks={arm={rotation={{time=0,value=0},{time=1,value=.2},{time=2,value=0}}}}},
+  wave={duration=1,loop=false,tracks={arm={rotation={{time=0,value=0},{time=.5,value=1},{time=1,value=0}}}}}
+})
+local sm=State.new(t,{
+  idle={clip="idle",events={greet={to="wave",fade=.15}}},
+  wave={clip="wave",finished={to="idle",fade=.15}}
+},"idle")
+scene:attach("actor","animationState",sm)
+sm:trigger("greet")
+```
+
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
 2. Narrativa: escopos locais/globais, capítulos, chamadas de sub-histórias, editor de temas e importador de traduções.
 3. Importação de mapas, filtros avançados, oclusão por luz, otimização de partículas e navegação avançada.
-4. Timeline, mistura e estados de rig, integração narrativa, exemplos e validações.
+4. Integração narrativa do rig, exemplos e validações de animação.
 5. Eventos visuais, scripts opcionais com fronteiras de confiança, editor desktop/mobile, exportadores.
 6. Rede opcional e extensões.
 
