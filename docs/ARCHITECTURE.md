@@ -1,4 +1,4 @@
-# Core 0.7.1 — arquitetura experimental
+# Core 0.8 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -64,10 +64,18 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Eventos de teclado, toque, mouse, gamepad, texto e resize são encaminhados; cada jogo define o que implementar. O exemplo suporta teclado e toque, não gamepad.
 - Serviços são compartilhados por injeção; scripts Lua são código confiável do criador, não sandbox. Ainda não há save de estado do jogo, importação de módulos externos ou editor visual de controles. A ponte narrativa mantém um ID de cena de entrada registrado no Core narrativo por compatibilidade com StorySession.
 
+## Efeitos e navegação 0.8
+- Emissor CPU limitado, emissão contínua e burst, área, velocidade, gravidade, vida, cor e tamanho; presets de chuva/neve. Sem batching GPU nesta versão.
+- Shake de câmera como deslocamento visual opcional, sem modificar as coordenadas do mundo.
+- Registro de shaders GLSL confiáveis do criador, com uniforms e isolamento de estado gráfico.
+- Light map em tela: ambiente, luzes radiais aditivas, multiplicação sobre a cena e silhuetas de sombra fornecidas pelo usuário. O método de sombra afeta o mapa inteiro; sem oclusão independente por luz, normal maps ou geração automática. Chamar sobre a janela, antes do HUD.
+- Navegação A* em grade ortogonal, custo unitário, quatro direções e limite de visitas. Sem navmesh, diagonais ou desvio dinâmico de agentes.
+- Testes Lua puros e smoke gráfico com LÖVE/Xvfb. O exemplo de plataforma usa neve sem depender do player narrativo.
+
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
 2. Narrativa: escopos locais/globais, capítulos, chamadas de sub-histórias, editor de temas e importador de traduções.
-3. Partículas, iluminação, navegação, importação de mapas e filtros avançados.
+3. Importação de mapas, filtros avançados, oclusão por luz, otimização de partículas e navegação avançada.
 4. Animação por esqueletos, rigging e deformação de malhas; integração com timeline e estados.
 5. Eventos visuais, scripts opcionais com fronteiras de confiança, editor desktop/mobile, exportadores.
 6. Rede opcional e extensões.

@@ -2,7 +2,7 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.7.1 experimental
+## Core 0.8 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -19,6 +19,8 @@ Física 2D opcional por cena, com Box2D, passo fixo, corpos estáticos/dinâmico
 Mapas ortogonais por tiles, camadas, paralaxe, câmera de acompanhamento, colisores convexos, filtros e raycasting. O minijogo agora tem um cenário maior que a tela e controles virtuais configuráveis por dados.
 
 Minijogos agora executam em um GameHost independente, com Core e cenas próprios, interface em tela inteira e callbacks de entrada próprios. A narrativa fica suspensa até receber o resultado. O exemplo de plataforma define seu HUD e controles fora do player narrativo.
+
+Efeitos opcionais: partículas CPU, presets de chuva/neve, shake de câmera, shaders e iluminação radial por light map, além de navegação A* em tiles. O exemplo independente demonstra neve. Sombras são silhuetas fornecidas pelo criador, não um sistema de oclusão por luz.
 
 ### Executar
 Com LÖVE 11.5 instalado, na raiz do projeto: `love .`
