@@ -268,4 +268,7 @@ function C.patchBody(doc,sceneId,name,values)
     for k,v in pairs(copy(values)) do body[k]=v end
   end)
 end
+for k,v in pairs(require("editor.story_commands")) do
+  if k~="storyLinks" and k~="scalar" and k~="formatScalar" then assert(not C[k]);C[k]=v end
+end
 return C

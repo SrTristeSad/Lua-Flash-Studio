@@ -4,6 +4,7 @@ local StageView=require("editor.stage_view")
 local Tools=require("editor.stage_tools")
 local Frames=require("editor.frame_sequence")
 local Media=require("editor.media")
+local Story=require("editor.story_commands")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
@@ -30,8 +31,8 @@ function Shell:_button(r,label,fn,active)
   self.g.setColor(colors.text);self.g.printf(label,r.x+2,r.y+4,math.max(1,r.w-4),"center")
   self.hits[#self.hits+1]={r=r,fn=fn}
 end
-function Shell:_prompt(label,value,apply)
-  self.modal={label=label,value=tostring(value or ""),apply=apply}
+function Shell:_prompt(label,value,apply,multiline)
+  self.modal={label=label,value=tostring(value or ""),apply=apply,multiline=multiline==true}
 end
 function Shell:_setTab(tab) self.tab=tab;self.offset=0 end
 function Shell:_new(kind)
@@ -60,7 +61,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.6  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.7  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -75,7 +76,12 @@ function Shell:_browser(r)
   end) end
   elseif self.tab=="object" then add=function() self.c:addObject() end
   elseif self.tab=="asset" then add=function() self.c.status="Drop PNG/JPG/OGG/WAV/MP3 into the window" end
-  elseif self.tab=="animation" then add=function() self:_newAnimation() end end
+  elseif self.tab=="animation" then add=function() self:_newAnimation() end
+  elseif self.tab=="node" then add=function()
+    local d=self.c:definition();if not d then return end
+    if not d.story then self.c:command("createStory");return end
+    self:_prompt("Node ID","node",function(id)if self.c:command("addNode",id) then self.c:select("node",id) end end)
+  end end
   if add then self:_button(rect(r.x+6,r.y+32,r.w-12,26),self.tab=="asset" and "Import (drop file)" or "+ Add",add) end
   local rows=self.c:rows(self.tab)
   local top=r.y+64
@@ -212,8 +218,7 @@ function Shell:_inspector(r)
     button("Remove clip",function()self:_prompt("Clip ID","",function(v)self.c:command("removeAnimationClip",s.id,v)end)end)
     button("Remove animation",function()self.c:command("removeAnimation",s.id)end)
   elseif def and s.kind=="node" and def.story and def.story.nodes[s.id] then
-    local n=def.story.nodes[s.id];self:_text(n.kind,r.x+8,y,"accent");y=y+25
-    self.g.setColor(colors.muted);self.g.printf(n.text or s.id,r.x+8,y,r.w-16)
+    self:_storyInspector(button,s.id,def.story.nodes[s.id],def)
   else self:_text("Select an item",r.x+8,y,"muted") end
   self.g.setScissor()
   self.inspectorMax=math.max(0,y+self.inspectorOffset-(r.y+r.h))
@@ -254,8 +259,160 @@ function Shell:_newAnimation()
     end)
   end)
 end
+-- Narrative editing is deliberately separate from the 2D stage.
+function Shell:_storyInspector(button,id,n,d)
+  local function patch(values)self.c:command("patchNode",id,values)end
+  local function field(label,value,fn,multi)
+    button(label,function()self:_prompt(label,value,fn,multi)end)
+  end
+  local function target(label,k)
+    field(label..": "..tostring(n[k] or ""),n[k] or d.story.start,function(v)patch({[k]=v})end)
+  end
+  button("Type: "..n.kind,function()
+    self:_prompt("say / choice / branch / set / chapter / call / return / minigame / end",n.kind,function(kind)
+      -- Conversion is explicit and replaces the old node; no partial invalid state.
+      local nextId=n.next or d.story.start
+      local x={kind=kind}
+      if kind=="say" then x.text=n.text or "";x.next=nextId
+      elseif kind=="choice" then x.options={{text="Continue",next=nextId}}
+      elseif kind=="branch" then x.when={var="flag",op="eq",value=true};x.yes=nextId;x.no=nextId
+      elseif kind=="set" then x.values={flag=true};x.next=nextId
+      elseif kind=="chapter" then x.next=nextId;x.locals={}
+      elseif kind=="call" then x.target=nextId;x.next=nextId;x.locals={}
+      elseif kind=="minigame" then
+        self:_prompt("Trusted game factory ID","challenge",function(game)
+          self:_prompt("Result variable","won",function(var)
+            local doc=self.c:document()
+            local ok,err=doc:edit("Convert to minigame",function(m)
+              assert(type(game)=="string" and game:match("^[A-Za-z0-9_%-]+$"),"invalid game ID")
+              m.games[game]=true;m.story.nodes[id]={kind="minigame",scene=game,resultVar=var,next=nextId}
+            end)
+            self.c:_result(ok,err)
+          end)
+        end)
+        return
+      elseif kind~="end" and kind~="return" then error("unknown node type") end
+      self.c:command("replaceNode",id,x)
+    end)
+  end)
+  if n.kind=="say" then
+    field("Speaker",n.speaker or "",function(v)patch({speaker=v})end)
+    field("Dialogue (Ctrl+Enter applies)",n.text,function(v)patch({text=v})end,true)
+  elseif n.kind=="choice" then
+    for i,o in ipairs(n.options) do local index=i
+      field("Choice "..i,o.text,function(text)
+        self:_prompt("Choice destination",o.next,function(dest)
+          local v={};for k,value in pairs(o) do v[k]=value end;v.text=text;v.next=dest
+          self.c:command("setChoice",id,index,v)
+        end)
+      end,true)
+    end
+    button("+ Choice",function()
+      self:_prompt("Choice text","",function(text)
+        self:_prompt("Destination",d.story.start,function(dest)self.c:command("setChoice",id,#n.options+1,{text=text,next=dest})end)
+      end,true)
+    end)
+    field("Remove choice (index)","",function(v)self.c:command("removeChoice",id,tonumber(v))end)
+    field("Fallback (empty = none)",n.fallback or "",function(v)self.c:command("setFallback",id,v~="" and v or nil)end)
+  elseif n.kind=="branch" then
+    field("Condition variable",n.when.var,function(var)
+      self:_prompt("eq / ne / lt / le / gt / ge",n.when.op,function(op)
+        self:_prompt("Value (n: number, true/false, s: text)",Story.formatScalar(n.when.value),function(value)
+          patch({when={var=var,op=op,value=Story.scalar(value),scope=n.when.scope}})
+        end)
+      end)
+    end)
+    target("Yes","yes");target("No","no")
+  elseif n.kind=="set" then
+    field("Set variable","flag",function(key)
+      self:_prompt("Value (n: / s: / true / false)","true",function(value)
+        local values={};for k,v in pairs(n.values) do values[k]=v end;values[key]=Story.scalar(value);patch({values=values})
+      end)
+    end)
+  elseif n.kind=="call" then target("Call target","target")
+  elseif n.kind=="minigame" then
+    field("Game factory ID",n.scene,function(v)patch({scene=v})end)
+    field("Result variable",n.resultVar,function(v)patch({resultVar=v})end)
+  end
+  if n.next then target("Next","next") end
+  if n.kind=="say" or n.kind=="choice" or n.kind=="end" then
+    field("Background ID",n.view and n.view.background or "",function(v)self.c:command("setNodeBackground",id,v~="" and v or nil)end)
+    button("+ Catalog background",function()
+      self:_prompt("Background ID","room",function(name)
+        self:_prompt("Image asset ID","",function(asset)
+          self.c:command("setBackground",name,asset)
+        end)
+      end)
+    end)
+    button("+ Character expression",function()
+      self:_prompt("Character ID","character",function(name)
+        self:_prompt("Expression ID","default",function(expr)
+          self:_prompt("Image asset ID","",function(asset)self.c:command("setExpression",name,expr,{asset=asset})end)
+        end)
+      end)
+    end)
+    button("Add / edit actor",function()
+      self:_prompt("Character ID","character",function(name)
+        local current
+        for _,a in ipairs(n.view and n.view.actors or {}) do if a.id==name then current=a end end
+        self:_prompt("Expression",current and current.expression or "default",function(expr)
+          local actor={};for k,v in pairs(current or {}) do actor[k]=v end
+          actor.id=name;actor.expression=expr
+          self:_prompt("X position (0 to 1)",actor.x or .5,function(x)
+            actor.x=assert(tonumber(x),"invalid X")
+            self:_prompt("Y position (0 to 1)",actor.y or .85,function(y)
+              actor.y=assert(tonumber(y),"invalid Y")
+              self:_prompt("Height (0.05 to 2)",actor.height or .8,function(h)
+                actor.height=assert(tonumber(h),"invalid height");self.c:command("setActor",id,actor)
+              end)
+            end)
+          end)
+        end)
+      end)
+    end)
+    for _,a in ipairs(n.view and n.view.actors or {}) do local name=a.id
+      button("Remove actor: "..name,function()self.c:command("removeActor",id,name)end)
+    end
+    for _,channel in ipairs({"music","voice","effect"}) do local ch=channel
+      local old=n.audio and n.audio[ch]
+      field(ch,type(old)=="table" and old.asset or old==false and "stop" or "",function(v)
+        local directive
+        if v=="stop" then directive=false elseif v~="" then directive={asset=v} end
+        self.c:command("setNodeAudio",id,ch,directive)
+      end)
+    end
+  end
+  button("Set story start",function()self.c:command("setStoryStart",id)end)
+  button("Story as entry",function()self.c:command("setEntry","story")end)
+  field("Rename node",id,function(v)if self.c:command("renameNode",id,v) then self.c:select("node",v) end end)
+  button("Delete node",function()self.c:command("removeNode",id)end)
+end
+function Shell:_storyView(r)
+  local d=self.c:definition()
+  if not d or not d.story then self:_text("Create a story from the Story tab",r.x+12,r.y+12,"muted");return end
+  local s=d.story;local id=self.c.selection.kind=="node" and self.c.selection.id or s.start
+  local n=s.nodes[id];if not n then return end
+  self:_text("STORY | Start: "..s.start,r.x+10,r.y+8,"accent")
+  local w=r.w-24;local y=r.y+36
+  self:_fill(rect(r.x+12,y,w,84),"bar")
+  self:_text(id.." ["..n.kind.."]",r.x+20,y+6,"accent")
+  self.g.setScissor(r.x+16,y+26,w-8,54)
+  self.g.setColor(colors.text);self.g.printf(n.text or n.speaker or n.kind,r.x+20,y+28,w-16)
+  self.g.setScissor();y=y+96
+  local links=Story.storyLinks(d,id)
+  self:_text("Outgoing links",r.x+12,y,"muted");y=y+22
+  local count=math.max(0,math.floor((r.y+r.h-y-10)/31))
+  self.storyOffset=math.max(0,math.min(self.storyOffset or 0,math.max(0,#links-count)))
+  for i=self.storyOffset+1,math.min(#links,self.storyOffset+count) do
+    local link=links[i]
+    self:_button(rect(r.x+12,y,w,27),link.label.."  ->  "..link.target,function()self.c:select("node",link.target);self.storyOffset=0 end)
+    y=y+31
+  end
+  self.storyRect=r
+end
 function Shell:_viewport(r)
   self:_fill(r,"stage")
+  if self.tab=="node" then self.view=nil;self.markers={};self:_storyView(r);return end
   local d=self.c:definition();local s=d and d.scenes[self.c.sceneId]
   self.view=nil;self.markers={}
   if not s then
@@ -323,12 +480,22 @@ function Shell:draw()
     self:_text(self.c.status,8,h-21,"muted")
     if self.modal then
       self.hits={}
-      local m=rect(w/2-190,h/2-64,380,128)
+      local tall=self.modal.multiline
+      local mw=math.min(w-32,tall and 640 or 380);local mh=tall and math.min(h-40,320) or 128
+      local m=rect((w-mw)/2,(h-mh)/2,mw,mh)
       self:_fill(m,"bar");self:_text(self.modal.label,m.x+12,m.y+10)
-      self:_fill(rect(m.x+12,m.y+40,m.w-24,30),"bg")
-      g.setScissor(m.x+12,m.y+40,m.w-24,30);self:_text(self.modal.value,m.x+16,m.y+46);g.setScissor()
-      self:_button(rect(m.x+12,m.y+84,170,28),"Cancel",function()self.modal=nil end)
-      self:_button(rect(m.x+198,m.y+84,170,28),"Apply",function()self:_apply()end)
+      local field=rect(m.x+12,m.y+40,m.w-24,m.h-84)
+      self:_fill(field,"bg");g.setScissor(field.x,field.y,field.w,field.h)
+      if tall then
+        local _,lines=self.font:getWrap(self.modal.value,field.w-8)
+        local count=math.max(1,math.floor((field.h-8)/self.font:getHeight()))
+        for i=math.max(1,#lines-count+1),#lines do
+          self:_text(lines[i],field.x+4,field.y+4+(i-math.max(1,#lines-count+1))*self.font:getHeight())
+        end
+      else self:_text(self.modal.value,field.x+4,field.y+6) end
+      g.setScissor()
+      self:_button(rect(m.x+12,m.y+m.h-44,(m.w-36)/2,28),"Cancel",function()self.modal=nil end)
+      self:_button(rect(m.x+m.w/2+6,m.y+m.h-44,(m.w-36)/2,28),"Apply",function()self:_apply()end)
     end
   end)
   g.pop();if not ok then error(err,0) end
@@ -365,7 +532,7 @@ end
 function Shell:textinput(text)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("textinput",text) end
-  if self.modal and #self.modal.value+#text<=256 then self.modal.value=self.modal.value..text end
+  if self.modal and #self.modal.value+#text<=(self.modal.multiline and 65536 or 256) then self.modal.value=self.modal.value..text end
 end
 function Shell:keypressed(key,ctrl,shift)
   if self.closed then return end
@@ -375,6 +542,7 @@ function Shell:keypressed(key,ctrl,shift)
   end
   if self.modal then
     if key=="escape" then self.modal=nil
+    elseif key=="return" and self.modal.multiline and not ctrl then self:textinput("\n")
     elseif key=="return" then self:_apply()
     elseif ctrl and key=="a" then self.modal.value=""
     elseif key=="backspace" then
@@ -445,7 +613,9 @@ function Shell:wheel(y,x,mouseY)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
   if self.modal or self.drag or self.pan then return end
-  if x and inside(self.inspectorRect,x,mouseY) then
+  if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
+    self.storyOffset=math.max(0,(self.storyOffset or 0)-math.floor(y*3))
+  elseif x and inside(self.inspectorRect,x,mouseY) then
     self.inspectorOffset=math.max(0,math.min(self.inspectorMax or 0,self.inspectorOffset-y*62))
   elseif x and self.view and inside(self.view.clip,x,mouseY) then
     self.zoom,self.panX,self.panY=Tools.zoom(self.view,self.zoom,self.panX,self.panY,y,x,mouseY)
