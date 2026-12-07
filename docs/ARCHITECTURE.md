@@ -1,4 +1,4 @@
-# Core 0.9.6 — arquitetura experimental
+# Core 0.9.7 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -135,6 +135,12 @@ sm:trigger("greet")
 - Logic.new(scene,definition,extensions) aceita extensões confiáveis por nome com validate(self,action) e run(self,action), sem sobrescrever ações nativas. O manifesto não registra funções. Logic:emit(event) enfileira; Logic:flush() executa FIFO e regras na ordem declarada. Scene:update emite update e drena após física. Outros eventos (teclado, colisão, UI) devem ser encaminhados explicitamente pelo criador. Exemplo: scene.logic:emit("tap").
 - Limites: 256 regras, 64 ações por regra, 32 condições, 256 eventos pendentes, 4096 passos por flush. Erro limpa fila e mantém ações já realizadas; não é transação. Sem loops recursivos, scripts de arquivos ou funções de sistema embutidas. Variáveis de logic pertencem à cena e não são automaticamente salvas. Editor gráfico de regras, adaptadores de input e física e integração de player seguem pendentes.
 - Testes verificam pipeline de Stage, referência inválida, instâncias independentes, regras, extensões confiáveis e proteção contra ciclo. O editor e o formato declarativo de rig ainda não fazem parte desta versão.
+
+## Controles por ações 0.9.7
+- ActionInput.new(definition): mapa de ação para lista de bindings {kind,code}; kind key, mouse, virtual, button ou axis. Axis exige direction=-1/1 e deadzone opcional (padrão .2). Força normalizada 0..1, máximo entre fontes; axis(negative,positive) retorna diferença -1..1. Sem duplicar força se teclado e toque pressionados.
+- value(action), down(action), key(code,down), mouseButton(code,down), setVirtual(mapBoolean), gamepadButton(device,code,down), gamepadAxis(device,code,value), disconnect(device), reset(). Cada runtime mantém o próprio estado. Eventos pressed/released nas bordas e changed na variação de intensidade. Remap valida configuração antes de resetar; requer nova entrada. configuration() retorna cópia serializável; armazenamento de preferências e editor de remapeamento ainda não implementados.
+- LogicBridge.new(logic,actions,collisions) conecta input.pressed:<ação>, input.released:<ação> e regras de colisão explícitas {phase="begin"/"end",a,b,event}. Bridge:close() remove listeners. Eventos seguem fila e limites existentes; lógica executa depois da física. A ponte é opt-in por Lua confiável; não altera os controles de outros jogos.
+- Runtime da demo usa teclado, multitouch e gamepad (direcional, analógico esquerdo, A), libera estado ao perder foco, desconectar ou restaurar checkpoint. O próprio jogo define layout e ações. Remapeamento via context.options.bindings; sem interface global obrigatória. Não há polling de dispositivos ao recuperar foco; é necessário novo evento. Testes de múltiplas fontes, deadzone, remapeamento, desconexão e eventos. Hardware físico não homologado.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.

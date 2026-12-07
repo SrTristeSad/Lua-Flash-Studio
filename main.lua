@@ -49,7 +49,7 @@ local function resize(w,h)
   layout=Dialogue.layout(w,h,font:getHeight())
 end
 function love.load()
-  love.window.setTitle("Lua-Flash Studio | Core 0.9.6")
+  love.window.setTitle("Lua-Flash Studio | Core 0.9.7")
   engine=Core.new();input=Input.new()
   host=Host.new({physics=love.physics,save=function() return save() end,load=function() return load() end,status=function() return message end});host:register("challenge",Platform.new)
   engine:scene("intro");engine:scene("challenge");engine:load("intro")
@@ -315,6 +315,9 @@ function love.gamepadreleased(joystick,button)
 end
 function love.gamepadaxis(joystick,axis,value)
   if session.active then host:dispatch("gamepadaxis",joystick,axis,value) end
+end
+function love.joystickremoved(joystick)
+  if session.active then host:dispatch("joystickremoved",joystick) end
 end
 function love.wheelmoved(x,y)
   if session.active then host:dispatch("wheelmoved",x,y) end
