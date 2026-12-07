@@ -12,10 +12,11 @@ jobs:
       - run: lua5.1 tests/narrative_test.lua && lua5.4 tests/narrative_test.lua
       - run: lua5.1 tests/presentation_test.lua && lua5.4 tests/presentation_test.lua
       - run: lua5.1 tests/novel_features_test.lua && lua5.4 tests/novel_features_test.lua
+      - run: lua5.1 tests/map_test.lua && lua5.4 tests/map_test.lua
       - name: Real LÖVE physics tests
         run: |
           sudo apt-get install -y love
           tempdir=$(mktemp -d)
-          cp -r engine "$tempdir/"
+          cp -r engine examples "$tempdir/"
           cp tests/love_physics/*.lua "$tempdir/"
           timeout 60 love "$tempdir"

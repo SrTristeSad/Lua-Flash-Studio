@@ -1,4 +1,4 @@
-# Core 0.6 — arquitetura experimental
+# Core 0.7 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -46,14 +46,21 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Mundo Box2D opcional por cena, criado apenas quando solicitado; passo fixo de 1/60 s, máximo de oito passos por atualização (excesso de tempo descartado).
 - Corpos estáticos, dinâmicos e cinemáticos; colisores retangulares e circulares, sensores, densidade, atrito, restituição, gravidade, impulso e forças de um passo. Eventos de contato emitidos fora do passo do Box2D. Remoção de objetos limpa corpos e juntas na atualização seguinte.
 - Articulações de distância e revolução; controlador de plataforma com detecção de chão em gravidade descendente (+Y).
-- Corpos físicos são objetos raiz sem escala; transformações de filhos, polígonos, filtros de colisão, raycasts, outras juntas e controladores avançados ficam para depois. A física é autoridade sobre posição/rotação; use teleport para alterações.
+- Corpos físicos são objetos raiz sem escala; transformações de filhos, outras juntas e controladores avançados ficam para depois. A física é autoridade sobre posição/rotação; use teleport para alterações.
 - Minijogo de plataforma integrado à narrativa, com teclado e botões de toque. O resultado é vitória ao alcançar o sensor ou derrota após 30 segundos. A cena física não é salva em disco.
 - CI inclui teste em LÖVE real, sem janela, com simulação Box2D. Não equivale a homologação gráfica em PC ou celular.
+
+## Mapas e exploração 0.7
+- Tilemap ortogonal finito, camadas nomeadas, atlas de grade, culling por área visível e paralaxe. Células sólidas contíguas são agrupadas em retângulos por linha; alterações exigem reconstrução explícita da colisão.
+- Câmera com acompanhamento exponencial e limites de mundo; controles virtuais retangulares normalizados, multitouch e reset.
+- Colisores convexos de 3 a 8 vértices, categorias e máscara de exclusão Box2D, raycast mais próximo com opção de ignorar corpo e sensores.
+- Demo de plataforma ampliada para 1280 pixels com câmera de 640 pixels e terreno em tiles. Arte provisória; não inclui editor de mapas, importação TMX, mapas infinitos ou terrenos automáticos.
+- Testes de mapa e controles em Lua puro e extensão dos testes reais de física, incluindo integração do objetivo da demo. A rota jogada inteira e a GPU ainda não foram homologadas.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
 2. Narrativa: escopos locais/globais, capítulos, chamadas de sub-histórias, editor de temas e importador de traduções.
-3. Tilemaps, câmera de acompanhamento, colisores poligonais, filtros, raycasts, partículas, iluminação e navegação.
+3. Partículas, iluminação, navegação, importação de mapas e filtros avançados.
 4. Animação por esqueletos, rigging e deformação de malhas; integração com timeline e estados.
 5. Eventos visuais, scripts opcionais com fronteiras de confiança, editor desktop/mobile, exportadores.
 6. Rede opcional e extensões.

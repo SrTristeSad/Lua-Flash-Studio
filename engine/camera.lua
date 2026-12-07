@@ -30,4 +30,24 @@ function Camera:apply(g,w,h)
   g.rotate(-self.rotation)
   g.translate(-self.x,-self.y)
 end
+-- Exponential smoothing, with optional world bounds (axis-aligned camera).
+function Camera:follow(x,y,dt,bounds,smoothing)
+  assert(type(dt)=="number" and dt>=0 and dt<math.huge)
+  smoothing=smoothing or 0
+  assert(smoothing>=0 and smoothing<math.huge)
+  local factor=smoothing==0 and 1 or 1-math.exp(-smoothing*dt)
+  self.x=self.x+(x-self.x)*factor;self.y=self.y+(y-self.y)*factor
+  if bounds then
+    assert(bounds.right>=bounds.left and bounds.bottom>=bounds.top)
+    local c,s=math.abs(math.cos(self.rotation)),math.abs(math.sin(self.rotation))
+    local hw=(c*self.width+s*self.height)/(2*self.zoom)
+    local hh=(s*self.width+c*self.height)/(2*self.zoom)
+    local function clamp(v,lo,hi,half)
+      if hi-lo<half*2 then return (lo+hi)/2 end
+      return math.max(lo+half,math.min(hi-half,v))
+    end
+    self.x=clamp(self.x,bounds.left,bounds.right,hw)
+    self.y=clamp(self.y,bounds.top,bounds.bottom,hh)
+  end
+end
 return Camera

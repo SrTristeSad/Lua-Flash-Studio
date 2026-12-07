@@ -14,7 +14,9 @@ local Stage=require("engine.novel_stage")
 local Dialogue=require("engine.dialogue")
 local Assets=require("examples.novel_assets")
 local Game=require("examples.platform_game")
-local game,gameTouch={},{ }
+local Controls=require("engine.virtual_controls")
+local game
+local gameTouch=Controls.new({{action="left",x=.03,y=.84,w=.28,h=.14},{action="right",x=.36,y=.84,w=.28,h=.14},{action="jump",x=.69,y=.84,w=.28,h=.14}})
 local engine,story,camera,input,session,stage,renderer,dialogue,font,layout
 local message=""
 local playback,locale,theme,audio,slots
@@ -47,7 +49,7 @@ local function resize(w,h)
   layout=Dialogue.layout(w,h,font:getHeight())
 end
 function love.load()
-  love.window.setTitle("Lua-Flash Studio | Core 0.6")
+  love.window.setTitle("Lua-Flash Studio | Core 0.7")
   engine=Core.new();input=Input.new()
   engine:scene("intro");engine:scene("challenge");engine:load("intro")
   local resources=Resources.new(love.graphics)
@@ -93,7 +95,7 @@ local function settle(immediate)
     local n=story:node()
     if n.kind=="branch" or n.kind=="set" or (n.kind=="choice" and #story:options()==0 and n.fallback) then story:advance()
     elseif n.kind=="minigame" then
-      if session:begin() then game=Game.new(engine.active,love.physics);gameTouch={} end
+      if session:begin() then game=Game.new(engine.active,love.physics);gameTouch:reset() end
       sync(immediate);return
     else sync(immediate);return end
   end
@@ -133,13 +135,12 @@ function love.update(dt)
   if session.active and not showHistory then
     local axis=(input:isDown("right") and 1 or 0)-(input:isDown("left") and 1 or 0)
     local jump=input:isDown("space")
-    for _,action in pairs(gameTouch) do
-      if action=="left" then axis=axis-1 elseif action=="right" then axis=axis+1 else jump=true end
-    end
+    axis=axis+(gameTouch:down("right") and 1 or 0)-(gameTouch:down("left") and 1 or 0)
+    jump=jump or gameTouch:down("jump")
     game:control(axis,jump)
     engine:update(dt)
     local result=game:result(dt)
-    if result~=nil then game:close();gameTouch={};session:finish(result);settle() end
+    if result~=nil then game:close();gameTouch:reset();session:finish(result);settle() end
   elseif not session.active then engine:update(dt) end
   stage:update(dt);audio:update()
   if not showHistory and not session.active then
@@ -202,10 +203,11 @@ local function choiceRect(i)
   return {x=l.bodyX,y=l.bodyY+(i-1)*(l.line+8),w=l.bodyW,h=l.line+5}
 end
 local function gameControls(w,h)
-  local bw=(w-40)/3
-  return {{x=10,y=h-58,w=bw,h=48,text="<",action="left"},
-    {x=20+bw,y=h-58,w=bw,h=48,text=">",action="right"},
-    {x=30+bw*2,y=h-58,w=bw,h=48,text=locale.language=="pt" and "Pular" or "Jump",action="jump"}}
+  local rects=gameTouch:rects(w,h)
+  for _,r in ipairs(rects) do
+    r.text=r.action=="left" and "<" or r.action=="right" and ">" or (locale.language=="pt" and "Pular" or "Jump")
+  end
+  return rects
 end
 function love.draw()
   local w,h=love.graphics.getDimensions()
@@ -257,9 +259,7 @@ local function pointer(source,id,x,y)
   local w,h=love.graphics.getDimensions()
   input:pointer(source,id,"down",x,y,camera,w,h)
   if session.active then
-    for _,r in ipairs(gameControls(w,h)) do
-      if inside(r,x,y) then gameTouch[source..":"..tostring(id)]=r.action;return end
-    end
+    gameTouch:pointer(source,id,"down",x,y,w,h)
     return
   end
   if showHistory then
@@ -279,13 +279,13 @@ function love.mousepressed(x,y,button,istouch)
   if button==1 and not istouch then pointer("mouse",button,x,y) end
 end
 function love.mousereleased(x,y,button,istouch)
-  if not istouch then gameTouch["mouse:"..tostring(button)]=nil end
+  if not istouch then gameTouch:pointer("mouse",button,"up",x,y,love.graphics.getDimensions()) end
   if not istouch then local w,h=love.graphics.getDimensions();input:pointer("mouse",button,"up",x,y,camera,w,h) end
 end
 function love.touchpressed(id,x,y) pointer("touch",id,x,y) end
 function love.touchreleased(id,x,y)
-  gameTouch["touch:"..tostring(id)]=nil
+  gameTouch:pointer("touch",id,"up",x,y,love.graphics.getDimensions())
   local w,h=love.graphics.getDimensions();input:pointer("touch",id,"up",x,y,camera,w,h)
 end
 function love.keyreleased(key) input:key(key,false) end
-function love.focus(focused) if not focused then input:reset();gameTouch={} end end
+function love.focus(focused) if not focused then input:reset();gameTouch:reset() end end

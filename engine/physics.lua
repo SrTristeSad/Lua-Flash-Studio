@@ -34,6 +34,25 @@ function Physics:add(id,def)
     shape=self.p.newCircleShape(num(def.radius,16,.1,10000))
   elseif def.shape==nil or def.shape=="box" then
     shape=self.p.newRectangleShape(num(def.width,32,.1,10000),num(def.height,32,.1,10000))
+  elseif def.shape=="polygon" then
+    local v=def.vertices
+    assert(type(v)=="table" and #v>=6 and #v<=16 and #v%2==0,"polygon requires 3-8 vertices")
+    for i=1,#v do num(v[i],nil,-10000,10000);assert(v[i]~=nil) end
+    -- All other vertices must lie strictly on the same side of each edge.
+    local sign
+    for i=1,#v,2 do
+      local j=i+2;if j>#v then j=1 end
+      local dx,dy=v[j]-v[i],v[j+1]-v[i+1]
+      for k=1,#v,2 do
+        if k~=i and k~=j then
+          local cross=dx*(v[k+1]-v[i+1])-dy*(v[k]-v[i])
+          assert(math.abs(cross)>1e-6,"degenerate polygon")
+          local dir=cross>0
+          if sign==nil then sign=dir else assert(sign==dir,"polygon must be strictly convex") end
+        end
+      end
+    end
+    shape=self.p.newPolygonShape((table.unpack or unpack)(v))
   else error("unsupported collider shape") end
   local density=num(def.density,1,.001,1000)
   local friction=num(def.friction,.3,0,10)
@@ -48,6 +67,16 @@ function Physics:add(id,def)
     local f=self.p.newFixture(body,shape,density)
     f:setFriction(friction);f:setRestitution(bounce)
     f:setSensor(def.sensor==true);f:setUserData(id)
+    if def.categories then
+      for _,v in ipairs(def.categories) do assert(type(v)=="number" and v%1==0 and v>=1 and v<=16,"invalid category") end
+      assert(#def.categories>0 and #def.categories<=16)
+      f:setCategory((table.unpack or unpack)(def.categories))
+    end
+    if def.ignore then
+      for _,v in ipairs(def.ignore) do assert(type(v)=="number" and v%1==0 and v>=1 and v<=16,"invalid mask") end
+      assert(#def.ignore<=16)
+      f:setMask((table.unpack or unpack)(def.ignore))
+    end
     return f
   end)
   if not ok then body:destroy();error(fixture,0) end
@@ -123,7 +152,22 @@ function Physics:grounded(id)
   end
   return false
 end
+function Physics:raycast(x1,y1,x2,y2,options)
+  assert(not self.closed and not self.updating)
+  assert(x1~=x2 or y1~=y2,"zero-length ray")
+  options=options or {}
+  local best
+  self.world:rayCast(x1,y1,x2,y2,function(f,x,y,nx,ny,fraction)
+    local id=f:getUserData()
+    if id~=options.ignore and (options.sensors or not f:isSensor()) and self.bodies[id] then
+      if not best or fraction<best.fraction then best={id=id,x=x,y=y,nx=nx,ny=ny,fraction=fraction} end
+    end
+    return 1
+  end)
+  return best
+end
 function Physics:update(dt)
+  assert(type(dt)=="number" and dt>=0 and dt<math.huge)
   assert(not self.closed and not self.updating)
   for id,e in pairs(self.bodies) do
     if self.scene.objects[id]~=e.object then self:remove(id)
