@@ -61,7 +61,7 @@ Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/n
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
 
-## Editor 0.9 — autoria visual de VN
+## Editor 0.10 — rotas e timeline
 
 Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Interface gráfica provisória; o núcleo validado permanece na branch core-1.0-rc1.
 
@@ -82,3 +82,5 @@ Aba Objects: + Instance referencia cena visual reutilizável. Editar a fonte atu
 Na aba Story: Stage mostra cenário e atores reais, Background e + Character escolhem imagens importadas, arrastar reposiciona atores, + Dialogue insere falas, + 2 Routes transforma um final em duas escolhas, Links navega destinos. Animate reproduz animações no palco. O editor 2D continua disponível; grafo livre, timeline e atividades opcionais ainda pendentes.
 
 No editor 2D, movimento, rotação e escala têm prévia visual durante o arraste; a transação de undo continua única ao soltar, Escape cancela.
+
+Story > Graph: grafo de rotas em camadas com seleção de nós, pan pelo botão do meio e reconexão via Connect. Anim: miniaturas de frames de atlas, preview, FPS/loop, inserção, remoção, substituição e reordenação. Layout automático e timeline de sprites, não editor de keyframes/rigging.

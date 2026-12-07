@@ -205,4 +205,14 @@ function S.branchEnding(doc,name,first,second)
     n.kind="choice";n.options={{text=first,next=a},{text=second,next=b}}
   end)
 end
+function S.retargetLink(doc,name,label,destination)
+  return doc:edit("Reconnect narrative link",function(d)
+    local n=node(d,name);node(d,destination)
+    local changed=false
+    links(n,function(t,k,l)
+      if l==label then t[k]=destination;changed=true end
+    end)
+    assert(changed,"unknown narrative link")
+  end)
+end
 return S

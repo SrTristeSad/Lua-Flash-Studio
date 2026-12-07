@@ -43,6 +43,7 @@ jobs:
       - run: lua5.1 tests/editor_story_test.lua && lua5.4 tests/editor_story_test.lua
       - run: lua5.1 tests/composition_test.lua && lua5.4 tests/composition_test.lua
       - run: lua5.1 tests/editor_quick_story_test.lua && lua5.4 tests/editor_quick_story_test.lua
+      - run: lua5.1 tests/editor_graph_timeline_test.lua && lua5.4 tests/editor_graph_timeline_test.lua
       - name: Informational core benchmark
         run: lua5.1 tests/benchmark_core.lua && lua5.4 tests/benchmark_core.lua
       - name: Real LÖVE physics tests

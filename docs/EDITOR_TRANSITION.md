@@ -45,3 +45,6 @@ Instâncias visuais de cenas reutilizáveis, integração editor/runtime, limite
 Palco narrativo real, seleção de imagens importadas, posicionamento por mouse, criação rápida de diálogo e duas rotas a partir de final. Links preservados; animação de sprites/rig no palco opcional. Editor 2D permanece independente. CI pendente. Próxima prioridade: grafo de rotas, edição direta de texto e timeline visual; em paralelo, atividades 2D opcionais e sinais. Interface ainda provisória.
 
 Ferramentas 2D: durante arraste, transformações temporárias são renderizadas em objetos e descendentes; documento só muda ao soltar. Escape cancela. Teste gráfico cobre visualização sem alterar revisão. CI pendente para este complemento.
+
+## Editor 0.10 — rotas e timeline de sprites
+Grafo automático em camadas, nós desconectados, ciclos, navegação por seleção, pan com botão do meio, reconexão de destinos sem perder condições/opções. Timeline na aba Anim com preview do atlas, seleção de frame, reprodução, FPS, loop, inserção/substituição/remoção e reordenação. Sem layout livre persistente, edição de keyframes de transformação ou rigging visual. CI 0.9 aprovado 47947844200; CI 0.10 pendente. Próxima prioridade: edição de texto, biblioteca visual e teste de projeto completo; em 2D, eventos e atividades opcionais.

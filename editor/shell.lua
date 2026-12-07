@@ -6,6 +6,9 @@ local Frames=require("editor.frame_sequence")
 local Media=require("editor.media")
 local Story=require("editor.story_commands")
 local StoryStage=require("editor.story_stage")
+local Graph=require("editor.story_graph")
+local Timeline=require("editor.sprite_timeline")
+local Resources=require("engine.resources")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
@@ -14,7 +17,7 @@ local function inside(r,x,y) return r and x>=r.x and y>=r.y and x<r.x+r.w and y<
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
 function Shell.new(controller,options)
   return setmetatable({c=controller,g=options.graphics,font=options.font,options=options,
-    stageView=StageView.new(),storyStage=StoryStage.new(),storyMode="stage",zoom=1,panX=0,panY=0,tool="move",snap=false,inspectorOffset=0,animate=false,width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
+    stageView=StageView.new(),storyStage=StoryStage.new(),storyMode="stage",timeline=Timeline.new(),zoom=1,panX=0,panY=0,tool="move",snap=false,inspectorOffset=0,animate=false,width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
 end
 function Shell:resize(w,h)
   if self.closed then return end
@@ -35,7 +38,7 @@ end
 function Shell:_prompt(label,value,apply,multiline)
   self.modal={label=label,value=tostring(value or ""),apply=apply,multiline=multiline==true}
 end
-function Shell:_setTab(tab) self.tab=tab;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;if tab~="node" then self.storyStage:clear() end end
+function Shell:_setTab(tab) self.tab=tab;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
     self.c:create(id,id,kind);self:_setTab(kind=="scene" and "scene" or "node")
@@ -62,7 +65,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.9  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.10  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -427,17 +430,152 @@ function Shell:_storyLinksView(r)
   end
   self.storyRect=r
 end
+function Shell:_graphView(r)
+  local d=self.c:definition();local doc=self.c:document()
+  if self.graphDoc~=doc or self.graphRevision~=doc.revision then
+    self.graph=Graph.build(d);self.graphDoc=doc;self.graphRevision=doc.revision;self.graphLink=nil
+    self.graphFocus=true
+  end
+  local graph=self.graph
+  local id=self.c.selection.kind=="node" and self.c.selection.id or d.story.start
+  local area=rect(r.x+2,r.y+32,r.w-4,r.h-34);self.graphRect=area
+  local b=(r.w-16)/3
+  self:_button(rect(r.x+4,r.y+2,b,26),"Focus",function()self.graphFocus=true end)
+  self:_button(rect(r.x+8+b,r.y+2,b,26),self.graphLink and "Cancel link" or "Connect",function()
+    if self.graphLink then self.graphLink=nil;return end
+    local links=Story.storyLinks(d,id)
+    if #links==0 then self.c.status="No outgoing links on this node";return end
+    if #links==1 then self.graphLink={source=id,label=links[1].label};self.c.status="Select destination node";return end
+    self:_prompt("Link number (see Links tab)",1,function(v)
+      local i=tonumber(v);local link=i and links[i];assert(link,"unknown link")
+      self.graphLink={source=id,label=link.label};self.c.status="Select destination node"
+    end)
+  end,self.graphLink~=nil)
+  self:_button(rect(r.x+12+2*b,r.y+2,b,26),"Open stage",function()self.storyMode="stage";self.graphLink=nil end)
+  if self.graphFocus or self.graphSelected~=id then
+    self.graphX,self.graphY=Graph.focus(graph,area,id);self.graphFocus=false;self.graphSelected=id
+  end
+  self.graphX,self.graphY=Graph.pan(graph,area,self.graphX or 0,self.graphY or 0)
+  local x0,y0=area.x-self.graphX,area.y-self.graphY
+  local g=self.g
+  g.setScissor(area.x,area.y,area.w,area.h)
+  for _,e in ipairs(graph.edges) do
+    local a,bn=graph.byId[e.source],graph.byId[e.target]
+    local x,y=x0+a.x+a.w,y0+a.y+a.h/2
+    local tx,ty=x0+bn.x,y0+bn.y+bn.h/2
+    if math.max(x,tx)>=area.x-180 and math.min(x,tx)<=area.x+area.w+180 and math.max(y,ty)>=area.y-92 and math.min(y,ty)<=area.y+area.h+92 then
+      g.setColor(e.source==id and colors.accent or colors.muted)
+      if a==bn then g.line(x,y,x+12,y,x+12,y-40,x-a.w/2,y-40,x-a.w/2,y-a.h/2)
+      else local mid=(x+tx)/2;g.line(x,y,mid,y,mid,ty,tx,ty);g.line(tx-5,ty-4,tx,ty,tx-5,ty+4) end
+    end
+  end
+  for _,n in ipairs(graph.nodes) do
+    local x,y=x0+n.x,y0+n.y
+    if x+n.w>area.x and x<area.x+area.w and y+n.h>area.y and y<area.y+area.h then
+      local rr=rect(x,y,n.w,n.h)
+      self:_fill(rr,n.id==id and "selected" or "bar")
+      local label=(n.id==d.story.start and "START / " or "")..n.kind..(n.unreachable and " (unlinked)" or "")
+      g.setScissor(math.max(x,area.x),math.max(y,area.y),math.max(0,math.min(x+n.w,area.x+area.w)-math.max(x,area.x)),math.max(0,math.min(y+n.h,area.y+area.h)-math.max(y,area.y)))
+      self:_text(label,x+5,y+4,"accent");self:_text(n.id,x+5,y+21)
+      local data=d.story.nodes[n.id];g.setColor(colors.muted);g.printf(data.text or data.speaker or "",x+5,y+38,n.w-10)
+      g.setScissor(area.x,area.y,area.w,area.h)
+      local left,top=math.max(x,area.x),math.max(y,area.y)
+      local hit=rect(left,top,math.min(x+n.w,area.x+area.w)-left,math.min(y+n.h,area.y+area.h)-top)
+      local target=n.id
+      self.hits[#self.hits+1]={r=hit,fn=function()
+        if self.graphLink then
+          local link=self.graphLink;self.graphLink=nil
+          self.c:command("retargetLink",link.source,link.label,target)
+        else self.c:select("node",target) end
+      end}
+    end
+  end
+  g.setScissor()
+end
+function Shell:_timelineView(r)
+  local d=self.c:definition();local doc=self.c:document()
+  local name=self.c.selection.kind=="animation" and self.c.selection.id
+  local def=name and d and d.animations[name]
+  self.timelineRect=r
+  if not def then self:_text("Select or create a sprite animation.",r.x+8,r.y+12,"muted");return end
+  local clips={};for k in pairs(def.clips) do clips[#clips+1]=k end;table.sort(clips)
+  local clipName=self.timeline.name==name and self.timeline.doc==doc and self.timeline.clip or def.initial
+  if not def.clips[clipName] then clipName=def.initial end
+  local clip=def.clips[clipName];local t=self.timeline
+  t:sync(doc,name,clipName,clip)
+  local a=d.assets[def.asset];local root=self.c.workspace.storage.root
+  local key=tostring(root)..":"..a.path..":"..a.frameWidth..":"..a.frameHeight
+  if self.timelineAssetDoc~=doc or self.timelineAssetKey~=key then
+    self.timelineAssetDoc=doc;self.timelineAssetKey=key;self.timelineResources=Resources.new(Media.backends(self.g,nil,root))
+  end
+  local ok,atlas=pcall(self.timelineResources.atlas,self.timelineResources,a.path,a.frameWidth,a.frameHeight)
+  if not ok then self:_text("Atlas unavailable",r.x+8,r.y+12,"muted");self.c.status=tostring(atlas);return end
+  local g=self.g
+  self:_text(name.." / "..clipName,r.x+8,r.y+5,"accent")
+  self:_button(rect(r.x+8,r.y+24,r.w-16,25),"Next clip ("..#clips..")",function()
+    local i=1;for j,k in ipairs(clips) do if k==clipName then i=j end end
+    t:sync(doc,name,clips[i%#clips+1],def.clips[clips[i%#clips+1]])
+  end)
+  local function image(frame,x,y,w,h)
+    local quad=atlas.frames[frame];if not quad then return end
+    local s=math.min(w/atlas.width,h/atlas.height)
+    g.setColor(1,1,1,1);g.draw(atlas.image,quad,x+(w-atlas.width*s)/2,y+(h-atlas.height*s)/2,0,s,s)
+  end
+  local ph=math.max(25,r.h-205)
+  image(t.animation:frame(),r.x+12,r.y+55,r.w-24,ph)
+  local y=r.y+60+ph;local b=(r.w-20)/3
+  self:_button(rect(r.x+4,y,b,25),t.animation.playing and "Pause" or "Play",function()t:toggle()end)
+  self:_button(rect(r.x+8+b,y,b,25),"FPS: "..clip.fps,function()
+    self:_prompt("Frames per second",clip.fps,function(v)
+      self.c:command("setAnimationClip",name,clipName,{frames=clip.frames,fps=assert(tonumber(v)),loop=clip.loop})
+    end)
+  end)
+  self:_button(rect(r.x+12+2*b,y,b,25),clip.loop==false and "Once" or "Loop",function()
+    self.c:command("setAnimationClip",name,clipName,{frames=clip.frames,fps=clip.fps,loop=clip.loop==false})
+  end)
+  y=y+30
+  local count=math.max(1,math.floor((r.w-12)/58))
+  t.offset=math.max(0,math.min(math.max(0,#clip.frames-count),t.offset or 0))
+  if t.animation.playing then t.offset=math.max(0,math.min(math.max(0,#clip.frames-count),t.animation.index-count+1)) end
+  self:_text(t.animation.index.." / "..#clip.frames.." | "..string.format("%.2fs",#clip.frames/clip.fps),r.x+8,y,"muted")
+  y=y+17
+  for i=t.offset+1,math.min(#clip.frames,t.offset+count) do
+    local x=r.x+6+(i-t.offset-1)*58;local rr=rect(x,y,55,56);local index=i
+    self:_fill(rr,i==t.animation.index and "selected" or "bar")
+    image(clip.frames[i],x+3,y+2,49,36);self:_text(tostring(clip.frames[i]),x+4,y+39)
+    self.hits[#self.hits+1]={r=rr,fn=function()t:seek(index)end}
+  end
+  y=y+60
+  local items={{"<","left"},{">","right"},{"+","insert"},{"Set","replace"},{"Del","remove"}}
+  local bw=(r.w-16)/#items
+  for i,item in ipairs(items) do local action=item[2]
+    self:_button(rect(r.x+4+(i-1)*(bw+2),y,bw,25),item[1],function()
+      local index=t.animation.index
+      local function apply(value)
+        local good,newClip,newIndex=pcall(Timeline.edit,clip,index,action,value,#atlas.frames)
+        if not good then self.c.status=tostring(newClip);return end
+        if self.c:command("setAnimationClip",name,clipName,newClip) then
+          t:sync(doc,name,clipName,newClip);t:seek(newIndex);t.offset=math.max(0,newIndex-count+1)
+        end
+      end
+      if action=="insert" or action=="replace" then self:_prompt("Atlas frame (1-"..#atlas.frames..")",clip.frames[index],function(v)apply(tonumber(v))end)
+      else apply() end
+    end)
+  end
+end
 function Shell:_storyView(r)
   local d=self.c:definition()
   if not d or not d.story then self.storyStage:clear();return self:_storyLinksView(r) end
   local id=self.c.selection.kind=="node" and self.c.selection.id or d.story.start
   local n=d.story.nodes[id];if not n then return end
   self.storyRect=r
-  local bw=(r.w-12)/3
+  local bw=(r.w-16)/4
   self:_button(rect(r.x+4,r.y+2,bw,25),"Stage",function()self.storyMode="stage";self.storyPicker=nil end,self.storyMode=="stage")
   self:_button(rect(r.x+6+bw,r.y+2,bw,25),"Links",function()self.storyMode="links";self.storyPicker=nil end,self.storyMode=="links")
-  self:_button(rect(r.x+8+2*bw,r.y+2,bw,25),"Animate",function()self.animate=not self.animate end,self.animate)
+  self:_button(rect(r.x+8+2*bw,r.y+2,bw,25),"Graph",function()self.storyMode="graph";self.storyPicker=nil;self.graphFocus=true end,self.storyMode=="graph")
+  self:_button(rect(r.x+10+3*bw,r.y+2,bw,25),"Animate",function()self.animate=not self.animate end,self.animate)
   local inner=rect(r.x,r.y+29,r.w,r.h-29)
+  if self.storyMode=="graph" then self.storyStage:clear();self.storyDrag=nil;return self:_graphView(inner) end
   if self.storyMode=="links" or (n.kind~="say" and n.kind~="choice" and n.kind~="end") then
     self.storyStage:clear();self.storyDrag=nil;self.storyPicker=nil;return self:_storyLinksView(inner)
   end
@@ -511,6 +649,7 @@ end
 function Shell:_viewport(r)
   self:_fill(r,"stage")
   if self.tab=="node" then self.view=nil;self.markers={};self:_storyView(r);return end
+  if self.tab=="animation" then self.view=nil;self.markers={};self:_timelineView(r);return end
   local d=self.c:definition();local s=d and d.scenes[self.c.sceneId]
   self.view=nil;self.markers={}
   if not s then
@@ -653,7 +792,7 @@ function Shell:keypressed(key,ctrl,shift)
   elseif ctrl and key=="z" then return self.c:history(shift==true)
   elseif ctrl and key=="y" then return self.c:history(true)
   elseif key=="f6" then return self:_preview()
-  elseif key=="escape" then self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil
+  elseif key=="escape" then self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil
   elseif key=="g" then self.tool="move"
   elseif key=="r" then self.tool="rotate"
   elseif key=="s" and not ctrl then self.tool="scale" end
@@ -662,6 +801,12 @@ function Shell:pointer(phase,x,y,button)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("pointer","mouse",button,phase,x,y,self.width,self.height) end
   local v=self.view
+  if button==3 and self.tab=="node" and self.storyMode=="graph" then
+    if phase=="down" and inside(self.graphRect,x,y) and not self.modal then self.graphPan={x=x,y=y,px=self.graphX,py=self.graphY}
+    elseif phase=="move" and self.graphPan then self.graphX,self.graphY=Graph.pan(self.graph,self.graphRect,self.graphPan.px+x*-1+self.graphPan.x,self.graphPan.py+y*-1+self.graphPan.y)
+    elseif phase=="up" then self.graphPan=nil end
+    return
+  end
   if button==3 then
     if phase=="down" and not self.modal and v and inside(v.clip,x,y) then self.pan={x=x,y=y,px=self.panX,py=self.panY}
     elseif phase=="move" and self.pan then self.panX=self.pan.px+x-self.pan.x;self.panY=self.pan.py+y-self.pan.y
@@ -713,7 +858,10 @@ function Shell:wheel(y,x,mouseY)
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
   if self.modal or self.drag or self.pan then return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
-    self.storyOffset=math.max(0,(self.storyOffset or 0)-math.floor(y*3))
+    if self.storyMode=="graph" and self.graph then self.graphX,self.graphY=Graph.pan(self.graph,self.graphRect,self.graphX,self.graphY-y*75)
+    else self.storyOffset=math.max(0,(self.storyOffset or 0)-math.floor(y*3)) end
+  elseif self.tab=="animation" and x and inside(self.timelineRect,x,mouseY) then
+    self.timeline.offset=math.max(0,(self.timeline.offset or 0)-math.floor(y*3))
   elseif x and inside(self.inspectorRect,x,mouseY) then
     self.inspectorOffset=math.max(0,math.min(self.inspectorMax or 0,self.inspectorOffset-y*62))
   elseif x and self.view and inside(self.view.clip,x,mouseY) then
@@ -723,6 +871,7 @@ end
 function Shell:update(dt)
   if self.closed then return end
   if self.c.preview.player then self.c.preview.player:update(dt)
+  elseif self.tab=="animation" then self.timeline:update(dt)
   elseif self.animate then if self.tab=="node" then self.storyStage:update(dt) else self.stageView:update(dt) end end
 end
 function Shell:quit()
