@@ -48,8 +48,11 @@ local function resize(w,h)
   love.graphics.setFont(font)
   layout=Dialogue.layout(w,h,font:getHeight())
 end
-function love.load()
-  love.window.setTitle("Lua-Flash Studio | Core 0.9.10")
+function love.load(args)
+  for _,arg in ipairs(args or {}) do
+    if arg=="--project" or arg=="--project-demo" then require("examples.project_launcher").install(args);return end
+  end
+  love.window.setTitle("Lua-Flash Studio | Core 0.9.11")
   engine=Core.new();input=Input.new()
   host=Host.new({physics=love.physics,save=function() return save() end,load=function() return load() end,status=function() return message end});host:register("challenge",Platform.new)
   engine:scene("intro");engine:scene("challenge");engine:load("intro")

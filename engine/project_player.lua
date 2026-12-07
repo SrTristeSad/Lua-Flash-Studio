@@ -1,0 +1,257 @@
+-- Reusable runtime for validated project manifests. Host owns platform callbacks.
+local Project=require("engine.project")
+local Resources=require("engine.resources")
+local Renderer=require("engine.renderer")
+local Camera=require("engine.camera")
+local Stage=require("engine.novel_stage")
+local Dialogue=require("engine.dialogue")
+local Playback=require("engine.novel_playback")
+local Theme=require("engine.novel_theme")
+local Host=require("engine.game_host")
+local Slots=require("engine.save_slots")
+local Actions=require("engine.action_input")
+local Bridge=require("engine.logic_bridge")
+local Player={}
+Player.__index=Player
+local automatic={branch=true,set=true,chapter=true,call=true,["return"]=true}
+local function dim(v) assert(type(v)=="number" and v>=1 and v<=16384,"invalid viewport");return v end
+local function cloneMap(t)
+  local out={};for k,v in pairs(t or {}) do out[k]=v end;return out
+end
+local function newHost(self)
+  local h=Host.new(self.services)
+  for id in pairs(self.project.manifest.games) do
+    h:register(id,assert(self.factories[id],"missing trusted game factory: "..id))
+  end
+  return h
+end
+local function scoped(fs,id)
+  local prefix="project_"..id.."_"
+  return {read=function(p) return fs.read(prefix..p) end,
+    write=function(p,b) return fs.write(prefix..p,b) end}
+end
+function Player:_wrap(text,width)
+  local _,lines=self.font:getWrap(text,width);return lines
+end
+function Player:_sync(immediate)
+  local n=self.story:node()
+  self.stage:setView(n.view or {},immediate)
+  self.dialogue:setText(n.kind=="say" and n.text or "",function(t,w) return self:_wrap(t,w) end,self.layout.bodyW,self.layout.maxLines)
+  self.playback:resetTimer();self.choicePage=1
+end
+function Player:_settle(immediate)
+  for _=1,100 do
+    local n=self.story:node()
+    if automatic[n.kind] or (n.kind=="choice" and #self.story:options()==0 and n.fallback) then
+      assert(self.story:advance(),"invalid automatic story transition")
+    elseif n.kind=="minigame" then
+      if not self.host.active then self.host:start(n.scene,self.gameOptions) end
+      self.gameRevision=self.story.revision;self.gameNode=self.story.current
+      self.host:dispatch("resize",self.width,self.height)
+      return
+    else self:_sync(immediate);return end
+  end
+  error("automatic story transition limit")
+end
+local function initStory(self,story,host)
+  self.story=story;self.host=host
+  self.stage=Stage.new(self.resources,self.project:catalog())
+  self.stage:resize(self.width,self.height)
+  self.dialogue=Dialogue.new(self.theme.speed);self.playback=Playback.new(1.2)
+  self.layout=Dialogue.layout(self.width,self.height,self.font:getHeight())
+  self.camera=Camera.new(self.width,self.height);self.choicePage=1
+end
+function Player.new(project,options)
+  assert(type(options)=="table" and options.graphics and options.font,"graphics and font required")
+  assert(getmetatable(project)==Project,"validated project required")
+  local self=setmetatable({project=project,g=options.graphics,font=options.font,
+    resources=options.resources or Resources.new(options.graphics),theme=Theme.new(options.theme),
+    factories=cloneMap(options.factories),services=options.services or {},gameOptions=options.gameOptions or {},
+    width=dim(options.width or 960),height=dim(options.height or 540),closed=false},Player)
+  project:preflight(self.resources)
+  local kind,entry=project:openEntry();self.kind=kind
+  if kind=="story" then
+    initStory(self,entry,newHost(self))
+    if options.filesystem then self.slots=Slots.new(scoped(options.filesystem,project.manifest.id),project.manifest.id,options.slotCount or 3) end
+    local ok,err=pcall(self._settle,self,true)
+    if not ok then pcall(self.host.close,self.host);error(err,0) end
+  else
+    self.scene=entry
+    local cfg=options.scene or {}
+    self.camera=Camera.new(dim(cfg.width or 640),dim(cfg.height or 360))
+    if cfg.map then
+      local map,a=project:map(cfg.map)
+      self.map=map;self.atlas=self.resources:atlas(a.path,a.frameWidth,a.frameHeight)
+    end
+    self.actions=Actions.new(cfg.bindings or {})
+    if self.scene.logic then
+      self.bridge=Bridge.new(self.scene.logic,self.actions,cfg.collisions)
+      self.scene.logic:emit("start")
+    end
+  end
+  self.renderer=Renderer.new(self.g,self.resources)
+  return self
+end
+function Player.fromBytes(bytes,options) return Player.new(Project.decode(bytes),options) end
+function Player:resize(w,h,font)
+  assert(not self.closed)
+  self.width=dim(w);self.height=dim(h);self.font=font or self.font
+  if self.kind=="story" then
+    self.camera=Camera.new(w,h);self.stage:resize(w,h)
+    self.layout=Dialogue.layout(w,h,self.font:getHeight())
+    if self.host.active then self.host:dispatch("resize",w,h) else self:_sync(true) end
+  end
+end
+function Player:advance()
+  if self.closed or self.kind~="story" or self.host.active then return false end
+  if self.playback:advance(self.story,self.dialogue) then self:_settle(false);return true end
+  return false
+end
+function Player:choose(index)
+  if self.closed or self.kind~="story" or self.host.active then return false end
+  if self.story:choose(index) then self:_settle(false);return true end
+  return false
+end
+function Player:update(dt)
+  assert(not self.closed and type(dt)=="number" and dt>=0 and dt<math.huge)
+  if self.kind=="scene" then self.scene:update(dt);return end
+  if self.host.active then
+    self.host:update(dt)
+    local done,result=self.host:takeResult()
+    if done then
+      assert(self.story.revision==self.gameRevision and self.story.current==self.gameNode,"story changed during independent game")
+      assert(self.story:finishMinigame(result),"invalid game result")
+      self:_settle(false)
+    end
+  else
+    self.stage:update(dt);self.dialogue:update(dt)
+    if self.playback:update(dt,self.story,self.dialogue,false) then self:_settle(false) end
+  end
+end
+function Player:_choices()
+  local list=self.story:options()
+  local l=self.layout
+  local rows=math.max(1,l.maxLines)
+  local pages=math.max(1,math.ceil(#list/rows))
+  self.choicePage=math.max(1,math.min(pages,self.choicePage))
+  local out={}
+  for i=(self.choicePage-1)*rows+1,math.min(#list,self.choicePage*rows) do
+    out[#out+1]=list[i]
+  end
+  return out,pages
+end
+function Player:draw()
+  assert(not self.closed)
+  local g,w,h=self.g,self.width,self.height
+  g.push("all")
+  local ok,err=pcall(function()
+    g.origin();g.setScissor();g.setColor(1,1,1,1);g.setFont(self.font)
+    if self.kind=="scene" then
+      if self.map then
+        g.push("all")
+        local good,reason=pcall(function()
+          local x,y,s=self.camera:viewport(w,h);g.setScissor(x,y,self.camera.width*s,self.camera.height*s)
+          self.camera:apply(g,w,h);self.map:drawAtlas(g,self.camera,self.atlas)
+        end)
+        g.pop();if not good then error(reason,0) end
+      end
+      self.renderer:draw(self.scene,self.camera,w,h);return
+    end
+    if self.host.active then self.host:draw(g,w,h);return end
+    self.renderer:draw(self.stage.scene,self.camera,w,h)
+    local n,l=self.story:node(),self.layout
+    g.setColor(self.theme.panel);g.rectangle("fill",l.x,l.y,l.w,l.h,self.theme.radius,self.theme.radius)
+    g.setScissor(math.max(0,l.x),math.max(0,l.y),math.max(0,l.w),math.max(0,l.h))
+    g.setColor(self.theme.speaker);g.printf(n.speaker or "",l.bodyX,l.y+l.pad,l.bodyW)
+    g.setColor(self.theme.text)
+    if n.kind=="say" then
+      g.printf(self.dialogue:visible(),l.bodyX,l.bodyY,l.bodyW)
+      g.printf(">",l.bodyX,l.y+l.h-l.pad-l.line,l.bodyW,"right")
+    elseif n.kind=="choice" then
+      local list,pages=self:_choices()
+      for i,o in ipairs(list) do
+        g.printf(i..". "..o.text,l.bodyX,l.bodyY+(i-1)*l.line,l.bodyW)
+      end
+      if pages>1 then g.printf("<  "..self.choicePage.."/"..pages.."  >",l.bodyX,l.y+l.h-l.pad-l.line,l.bodyW,"center") end
+    elseif n.kind=="end" then g.printf("Fim / End",l.bodyX,l.bodyY,l.bodyW) end
+  end)
+  g.pop();if not ok then error(err,0) end
+end
+function Player:dispatch(event,...)
+  assert(not self.closed)
+  if self.kind=="story" and self.host.active then return self.host:dispatch(event,...) end
+  local a,b,c,d,e=...
+  if self.kind=="scene" then
+    if event=="keypressed" then self.actions:key(a,true)
+    elseif event=="keyreleased" then self.actions:key(a,false)
+    elseif event=="gamepadpressed" then self.actions:gamepadButton(a,b,true)
+    elseif event=="gamepadreleased" then self.actions:gamepadButton(a,b,false)
+    elseif event=="gamepadaxis" then self.actions:gamepadAxis(a,b,c)
+    elseif event=="joystickremoved" then self.actions:disconnect(a)
+    elseif event=="focus" and not a then self.actions:reset()
+    elseif event=="pointer" and a=="mouse" and (c=="down" or c=="up" or c=="cancel") then self.actions:mouseButton(b,c=="down") end
+    return
+  end
+  if event=="keypressed" then
+    if a=="return" or a=="space" then return self:advance()
+    elseif a=="left" then self.choicePage=self.choicePage-1;self:_choices()
+    elseif a=="right" then self.choicePage=self.choicePage+1;self:_choices()
+    elseif a=="f5" and self.slots then return self:save(1)
+    elseif a=="f9" and self.slots then return self:load(1)
+    elseif self.story:node().kind=="choice" then
+      local i=tonumber(a)
+      if i and i%1==0 then local o=self:_choices()[i];if o then return self:choose(o.index) end end
+    end
+  elseif event=="pointer" and c=="down" then
+    if self.story:node().kind=="say" then return self:advance() end
+    if self.story:node().kind=="choice" then
+      local l=self.layout
+      if d>=l.bodyX and d<l.bodyX+l.bodyW then
+        if e>=l.bodyY and e<l.bodyY+l.maxLines*l.line then
+          local o=self:_choices()[math.floor((e-l.bodyY)/l.line)+1]
+          if o then return self:choose(o.index) end
+        elseif e>=l.y+l.h-l.pad-l.line and e<l.y+l.h then
+          self.choicePage=self.choicePage+(d<self.width/2 and -1 or 1);self:_choices()
+        end
+      end
+    end
+  end
+end
+function Player:save(index)
+  assert(not self.closed and self.slots,"story saves unavailable")
+  local success,ok,reason=pcall(function()
+    local raw=self.host.active and self.host:checkpoint() or nil
+    return self.slots:write(index,self.story,raw)
+  end)
+  if not success then return false,tostring(ok) end
+  return ok,reason
+end
+function Player:load(index)
+  assert(not self.closed and self.slots,"story saves unavailable")
+  -- Prepare independent story/host/stage; keep current state on failure.
+  local candidate=setmetatable({},Player)
+  for k,v in pairs(self) do candidate[k]=v end
+  candidate.host=newHost(self);candidate.story=self.project:story()
+  local ok,backup,resumed=self.slots:load(index,candidate.story,function(raw,id)
+    return candidate.host:resume(raw,id,self.gameOptions)
+  end)
+  if not ok then return false,backup end
+  if resumed then candidate.host=resumed end
+  local prepared,err=pcall(function()
+    initStory(candidate,candidate.story,candidate.host)
+    candidate.playback:restoreSeen(candidate.story);candidate:_settle(true)
+  end)
+  if not prepared then pcall(candidate.host.close,candidate.host);return false,tostring(err) end
+  self.host:close();self.stage:setView({},true)
+  for _,k in ipairs({"host","story","stage","dialogue","playback","layout","camera","choicePage","gameRevision","gameNode"}) do self[k]=candidate[k] end
+  return true,backup
+end
+function Player:close()
+  if self.closed then return end
+  self.closed=true
+  if self.bridge then self.bridge:close() end
+  if self.host then self.host:close() end
+  if self.stage then self.stage:setView({},true) end
+  if self.scene and self.scene.physics then self.scene.physics:close() end
+end
+return Player

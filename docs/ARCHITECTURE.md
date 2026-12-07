@@ -1,4 +1,4 @@
-# Core 0.9.10 — arquitetura experimental
+# Core 0.9.11 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -164,6 +164,13 @@ sm:trigger("greet")
 - Transporte deve ser confiável, ordenado, preservar fronteiras de mensagens e aceitar send atomicamente. NetLoopback.pair(capacity) fornece dois endpoints em memória com filas limitadas a 256 mensagens (default 128), backpressure e fechamento. Exemplo examples/network_loopback.lua simula mensagens de movimento e resposta autoritativa em um processo.
 - Não há transporte por socket, servidor online, matchmaking, autenticação, criptografia, sincronização automática de cenas ou anti-cheat. Não expor diretamente a internet; transporte real e política de autoridade são responsabilidades futuras do jogo/host. Nenhuma dependência de rede no Core offline.
 - Testes de ring buffer, snapshots, rollback e dependências, roundtrip, schema, sequência, fila cheia, mensagens malformadas e fechamento em Lua 5.1/5.4.
+
+## Player de projetos 0.9.11
+- Player.new(project,options), fromBytes(bytes,options), update(dt), draw(), dispatch(event,...), resize(w,h,font), close(). Adaptadores graphics/font obrigatórios; resources opcional, factories e services confiáveis, gameOptions e filesystem opcionais. Preflight antes da execução. Project mantém manifesto de dados; factories não são carregadas do disco.
+- Entrada story: Stage, Dialogue, Playback, Theme, escolhas paginadas, fluxo automático limitado a 100 transições, GameHost independente. Resultado escalar retorna à narrativa; revisão/nó verificados. Player:advance e choose(index real), save/load(index) com slots isolados pelo ID do projeto e preparação de candidato antes de trocar runtime. A versão básica desenha texto literal; não integra ainda localização, áudio declarativo, histórico visual nem menus completos de save. Auto/skip acessíveis pela API Playback.
+- Entrada scene: renderização, Scene:update, LogicBridge, ActionInput e evento start. Opções confiáveis scene={width,height,map,bindings,collisions} selecionam câmera, mapa e controles; não há configuração de física, UI, rig ou mapas por cena dentro do manifesto nesta etapa. Touch bruto fica para runtimes próprios; ação virtual precisa de adaptador. Sem save genérico de cena.
+- examples/project_launcher.lua adapta callbacks LÖVE; `love . --project-demo` cria manifesto de exemplo sem arte externa e permite jogar challenge; `love . --project` lê project.lfs do filesystem já montado. Apenas o jogo challenge está registrado no launcher; outros exigem registro confiável por Lua. A demo antiga continua sem flags. Não monta diretórios externos, não importa mídia nem carrega scripts por caminhos.
+- Testes headless de fluxo narrativo, retorno de resultado false, restauração de checkpoint, isolamento de slots, renderização simulada e eventos em cena. Execução real do launcher e homologação em dispositivos físicos permanecem pendentes.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
