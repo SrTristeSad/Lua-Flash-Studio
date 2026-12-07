@@ -8,8 +8,8 @@ O foco é a execução de visual novels e gameplay 2D independente em Lua/LÖVE.
 - [x] Partículas, shaders, luz radial e A* básico (0.8; CI 47856327739).
 - [x] Rig 2D: FK, IK de dois elos, anexos rígidos, pesos CPU e renderização integrada (0.9.0, CI verde); timeline, crossfade e estados (0.9.1, CI verde 47870404735); integração de personagens narrativos e exemplo procedural (0.9.2, CI verde 47881272913).
 - [x] Capítulos, chamadas/retornos, variáveis locais/globais, versionamento e compatibilidade de saves narrativos (0.9.3, CI verde 47895524602).
-- [ ] Persistência de gameplay opt-in, estado seguro por dados, retomada e integração com história; teste de save/load em jogo independente (0.9.4 implementado, CI a confirmar).
-- [ ] Manifesto versionado, importação de recursos e mapas, validação de paths e limites; execução de projeto declarativo sem código não confiável.
+- [x] Persistência de gameplay opt-in, estado seguro por dados, retomada e integração com história; teste de save/load em jogo independente (0.9.4, CI verde 47896286972).
+- [ ] Manifesto versionado, referências de recursos, importação de mapas, validação de paths e limites; execução de cenas/histórias declarativas (0.9.5, CI a confirmar). Catálogo narrativo, player integrado e importação externa de mídia ainda pendentes.
 - [ ] Eventos visuais por dados, ações/condições registradas e API Lua documentada; limites de execução e política de confiança.
 - [ ] Input por ações e remapeamento, teclado, toque, mouse e gamepad; UI responsiva de runtime independente, melhorias de áudio e ciclo de vida.
 - [ ] Melhorias de física, iluminação por luz/oclusão, partículas e navegação; testes e orçamento de desempenho.

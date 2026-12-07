@@ -20,6 +20,7 @@ function Resources:atlas(path,fw,fh)
   assert(w%fw==0 and h%fh==0,"atlas dimensions not divisible by frame size")
   local key=path..":"..fw..":"..fh
   if self.atlases[key] then return self.atlases[key] end
+  assert((w/fw)*(h/fh)<=65535,"atlas frame limit")
   local frames={}
   for y=0,h-fh,fh do for x=0,w-fw,fw do
     frames[#frames+1]=self.graphics.newQuad(x,y,fw,fh,w,h)

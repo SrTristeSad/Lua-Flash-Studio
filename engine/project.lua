@@ -1,0 +1,215 @@
+-- Versioned project manifest. Data only: no load(), require from paths, or factories.
+local Data=require("engine.game_data")
+local Scene=require("engine.scene")
+local Tilemap=require("engine.tilemap")
+local Narrative=require("engine.narrative")
+local Animation=require("engine.sprite_animation")
+local Project={}
+Project.__index=Project
+local MAGIC="LUAFPROJECT 1\n"
+local function integer(v,a,b)
+  assert(type(v)=="number" and v%1==0 and v>=a and v<=b,"invalid integer")
+  return v
+end
+local function num(v,a,b)
+  assert(type(v)=="number" and v>=a and v<=b,"invalid number")
+  return v
+end
+local function id(v)
+  assert(type(v)=="string" and #v<=64 and v:match("^[A-Za-z0-9_%-]+$"),"invalid ID")
+  return v
+end
+local function fields(t,allowed)
+  assert(type(t)=="table","expected record")
+  for k in pairs(t) do assert(allowed[k],"unknown field: "..tostring(k)) end
+end
+local function array(t,max)
+  assert(type(t)=="table" and #t<=max,"invalid array")
+  for k in pairs(t) do integer(k,1,#t) end
+  for i=1,#t do assert(t[i]~=nil,"sparse array") end
+  return t
+end
+local function dict(t,max)
+  assert(type(t)=="table","invalid dictionary")
+  local n=0
+  for k in pairs(t) do id(k);n=n+1;assert(n<=max,"dictionary too large") end
+  return t
+end
+local function boolean(v)
+  assert(v==nil or type(v)=="boolean","invalid boolean")
+end
+local formats={image={png=true,jpg=true,jpeg=true},atlas={png=true,jpg=true,jpeg=true},audio={ogg=true,wav=true,mp3=true}}
+local function path(p,kind)
+  assert(type(p)=="string" and #p<=240 and p:sub(1,7)=="assets/" and p:sub(-1)~="/" and not p:find("//",1,true),"asset path must be inside assets/")
+  for part in p:gmatch("[^/]+") do
+    assert(part:match("^[A-Za-z0-9_%-][A-Za-z0-9_.%-]*$") and part:sub(-1)~=".","unsafe asset path")
+    local base=part:match("^([^.]+)"):upper()
+    assert(not ({CON=true,PRN=true,AUX=true,NUL=true})[base] and not base:match("^COM[1-9]$") and not base:match("^LPT[1-9]$"),"reserved filename")
+  end
+  local ext=p:match("%.([A-Za-z0-9]+)$")
+  assert(ext and formats[kind][ext:lower()],"unsupported resource format")
+end
+local function clone(v) return Data.decode(Data.encode(v)) end
+function Project:asset(name,kind)
+  local a=assert(self.manifest.assets[id(name)],"unknown asset")
+  assert(not kind or a.kind==kind,"asset type mismatch")
+  return clone(a)
+end
+local function transform(t)
+  fields(t,{x=true,y=true,rotation=true,scaleX=true,scaleY=true})
+  for _,v in pairs(t) do num(v,-1000000,1000000) end
+end
+function Project:_sprite(s)
+  fields(s,{asset=true,frame=true,animation=true,layer=true,z=true,pivotX=true,pivotY=true,flipX=true,flipY=true,visible=true,color=true})
+  local a=self:asset(s.asset)
+  assert(a.kind=="image" or a.kind=="atlas","sprite needs image or atlas")
+  if s.frame~=nil then assert(a.kind=="atlas","frame needs atlas");integer(s.frame,1,65535) end
+  if s.animation then
+    assert(a.kind=="atlas","animation needs atlas")
+    local d=assert(self.manifest.animations[s.animation],"unknown animation")
+    assert(d.asset==s.asset,"animation atlas mismatch")
+  end
+  for _,k in ipairs({"layer","z"}) do if s[k]~=nil then num(s[k],-1000000,1000000) end end
+  for _,k in ipairs({"pivotX","pivotY"}) do if s[k]~=nil then num(s[k],0,1) end end
+  for _,k in ipairs({"flipX","flipY","visible"}) do boolean(s[k]) end
+  if s.color then assert(#array(s.color,4)==4,"RGBA required");for _,v in ipairs(s.color) do num(v,0,1) end end
+  local out=clone(s);out.asset=nil;out.animation=nil;out.path=a.path
+  out.frameWidth=a.frameWidth;out.frameHeight=a.frameHeight
+  return out
+end
+function Project:scene(name)
+  local d=assert(self.manifest.scenes[id(name)],"unknown scene")
+  fields(d,{objects=true})
+  local scene=Scene.new(name)
+  for _,o in ipairs(array(d.objects,2048)) do
+    fields(o,{id=true,parent=true,enabled=true,transform=true,sprite=true})
+    boolean(o.enabled)
+    local object=scene:add(id(o.id),o.parent and id(o.parent))
+    object.enabled=o.enabled~=false
+    if o.transform then
+      transform(o.transform)
+      for k,v in pairs(o.transform) do object.components.transform[k]=v end
+    end
+    if o.sprite then
+      scene:attach(o.id,"sprite",self:_sprite(o.sprite))
+      if o.sprite.animation then
+        local a=self.manifest.animations[o.sprite.animation]
+        local anim=Animation.new(clone(a.clips));anim:play(a.initial)
+        scene:attach(o.id,"animation",anim)
+      end
+    end
+  end
+  return scene
+end
+function Project:map(name)
+  local d=assert(self.manifest.maps[id(name)],"unknown map")
+  fields(d,{width=true,height=true,size=true,atlas=true,layers=true})
+  local a=self:asset(d.atlas,"atlas")
+  local m=Tilemap.new(d.width,d.height,d.size)
+  for _,l in ipairs(array(d.layers,32)) do
+    fields(l,{name=true,solid=true,visible=true,parallax=true,tiles=true})
+    boolean(l.solid);boolean(l.visible)
+    local layer=m:addLayer(id(l.name),l)
+    for _,cell in ipairs(array(l.tiles or {},16384)) do
+      assert(#array(cell,3)==3,"tile must be x,y,frame")
+      local x,y,frame=cell[1],cell[2],integer(cell[3],1,65535)
+      assert(not layer.cells[m:_index(x,y)],"duplicate tile")
+      m:set(l.name,x,y,frame)
+    end
+  end
+  return m,a
+end
+function Project:story()
+  local d=assert(self.manifest.story,"project has no story")
+  fields(d,{start=true,nodes=true,variables=true})
+  dict(d.nodes,4096)
+  for _,n in pairs(d.nodes) do
+    assert(type(n)=="table","invalid node")
+    -- Stage catalogs and trusted game factories are supplied by the host, not loaded from files.
+    assert(n.view==nil,"manifest 1 does not yet support story views")
+    if n.kind=="minigame" then assert(self.manifest.games[n.scene]==true,"undeclared game") end
+    if n.kind=="choice" then array(n.options,128) end
+  end
+  return Narrative.new(clone(d.nodes),d.start,clone(d.variables or {}))
+end
+function Project.new(definition)
+  local d=clone(definition)
+  fields(d,{version=true,id=true,title=true,entry=true,assets=true,animations=true,scenes=true,maps=true,story=true,games=true})
+  assert(d.version==1,"unsupported project version");id(d.id)
+  assert(type(d.title)=="string" and #d.title>0 and #d.title<=256,"invalid title")
+  d.assets=d.assets or {};d.animations=d.animations or {};d.scenes=d.scenes or {};d.maps=d.maps or {};d.games=d.games or {}
+  local self=setmetatable({manifest=d},Project)
+  for _,a in pairs(dict(d.assets,512)) do
+    fields(a,{kind=true,path=true,frameWidth=true,frameHeight=true})
+    assert(formats[a.kind],"unknown resource type");path(a.path,a.kind)
+    if a.kind=="atlas" then integer(a.frameWidth,1,4096);integer(a.frameHeight,1,4096)
+    else assert(a.frameWidth==nil and a.frameHeight==nil,"frame size only for atlas") end
+  end
+  for _,a in pairs(dict(d.animations,128)) do
+    fields(a,{asset=true,clips=true,initial=true})
+    self:asset(a.asset,"atlas")
+    for _,c in pairs(dict(a.clips,128)) do
+      fields(c,{frames=true,fps=true,loop=true})
+      assert(#array(c.frames,4096)>0,"empty animation")
+      for _,v in ipairs(c.frames) do integer(v,1,65535) end
+      num(c.fps,.001,240);boolean(c.loop)
+    end
+    assert(a.clips[id(a.initial)],"unknown initial clip")
+  end
+  for _,v in pairs(dict(d.games,128)) do assert(v==true,"game declarations must be true") end
+  for name in pairs(dict(d.scenes,128)) do self:scene(name) end
+  for name in pairs(dict(d.maps,64)) do self:map(name) end
+  if d.story then self:story() end
+  fields(d.entry,{kind=true,id=true})
+  if d.entry.kind=="story" then assert(d.story and d.entry.id==nil,"invalid story entry")
+  elseif d.entry.kind=="scene" then assert(d.scenes[id(d.entry.id)],"unknown entry scene")
+  else error("unsupported project entry") end
+  return self
+end
+function Project.encode(definition)
+  local p=Project.new(definition)
+  return MAGIC..Data.encode(p.manifest)
+end
+function Project.decode(bytes)
+  assert(type(bytes)=="string" and #bytes<=2*1024*1024+#MAGIC and bytes:sub(1,#MAGIC)==MAGIC,"invalid project format")
+  return Project.new(Data.decode(bytes:sub(#MAGIC+1)))
+end
+function Project:openEntry()
+  local e=self.manifest.entry
+  if e.kind=="story" then return "story",self:story() end
+  return "scene",self:scene(e.id)
+end
+-- Explicit trusted adapter. Does not cache Sources; each playback owns its source.
+function Project:audioFactory(audio)
+  return function(name,mode)
+    local a=self:asset(name,"audio")
+    assert(mode=="static" or mode=="stream","invalid audio mode")
+    return audio.newSource(a.path,mode)
+  end
+end
+-- Optional graphics preflight before execution; verify real atlas bounds.
+function Project:preflight(resources)
+  local counts={}
+  for name,a in pairs(self.manifest.assets) do
+    if a.kind=="image" then resources:image(a.path)
+    elseif a.kind=="atlas" then counts[name]=#resources:atlas(a.path,a.frameWidth,a.frameHeight).frames end
+  end
+  for _,a in pairs(self.manifest.animations) do
+    for _,c in pairs(a.clips) do
+      for _,f in ipairs(c.frames) do assert(f<=counts[a.asset],"animation frame outside atlas") end
+    end
+  end
+  for _,d in pairs(self.manifest.scenes) do
+    for _,o in ipairs(d.objects) do
+      local s=o.sprite
+      if s and s.frame then assert(s.frame<=counts[s.asset],"sprite frame outside atlas") end
+    end
+  end
+  for _,m in pairs(self.manifest.maps) do
+    for _,l in ipairs(m.layers) do
+      for _,c in ipairs(l.tiles or {}) do assert(c[3]<=counts[m.atlas],"tile outside atlas") end
+    end
+  end
+  return true
+end
+return Project

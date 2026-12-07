@@ -2,7 +2,7 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.9.4 experimental
+## Core 0.9.5 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -26,10 +26,12 @@ Rig 2D opcional: hierarquia de ossos rígidos, FK, IK analítico de dois elos, a
 
 A narrativa aceita capítulos, chamadas/retornos de sub-histórias e variáveis locais explícitas. O save LUAFNOVEL 2 preserva capítulo, escopos e pilha de chamadas; histórias sem estado de escopo mantêm o formato 1. Jogos independentes podem optar por checkpoints versionados por dados; a demo salva e retoma posição, velocidade e tempo do desafio junto da história.
 
+Manifesto LUAFPROJECT 1: recursos por ID, caminhos relativos em assets/, atlas e animações, cenas de sprites, mapas de tiles e entrada narrativa ou de cena. Arquivos são dados, não scripts Lua. O exemplo em examples/project_manifest.lua demonstra o formato; os arquivos de arte ali referenciados são ilustrativos e devem ser fornecidos pelo criador.
+
 ### Executar
 Com LÖVE 11.5 instalado, na raiz do projeto: `love .`
 A demonstração aceita Enter/Espaço, 1/2 ou clique/toque. O primeiro toque conclui a digitação, os seguintes percorrem as páginas e avançam a história. F5 ou botão Salvar salva; F9 ou botão Carregar carrega, inclusive no desafio demonstrativo. Tab troca slot, A alterna auto, S alterna skip de falas já lidas, H abre histórico, L alterna idioma; há controles equivalentes por toque. Os slots antigos da demo (demo) não são migrados automaticamente. No minijogo, use as setas esquerda/direita e espaço ou os botões de toque. Alcance a área verde em 30 segundos para vencer.
-Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/narrative_test.lua` , `lua tests/presentation_test.lua` , `lua tests/novel_features_test.lua` e `lua tests/map_test.lua` (Lua 5.1 ou 5.4). Execute também `lua tests/rig_test.lua`, `lua tests/rig_timeline_test.lua` e `lua tests/game_save_test.lua`.
+Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/narrative_test.lua` , `lua tests/presentation_test.lua` , `lua tests/novel_features_test.lua` e `lua tests/map_test.lua` (Lua 5.1 ou 5.4). Execute também `lua tests/rig_test.lua`, `lua tests/rig_timeline_test.lua` `lua tests/game_save_test.lua` e `lua tests/project_test.lua`.
 
 [Arquitetura](docs/ARCHITECTURE.md) · [Checklist de conclusão do núcleo](docs/CORE_ROADMAP.md)
 

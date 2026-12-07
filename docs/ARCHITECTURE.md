@@ -1,4 +1,4 @@
-# Core 0.9.4 — arquitetura experimental
+# Core 0.9.5 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -121,6 +121,13 @@ sm:trigger("greet")
 - Slots:write(index,story,checkpoint) usa envelope LUAFGAME 1 apenas em nó minigame com ID correspondente; mantém LUAFNOVEL 1/2 para saves narrativos. Slots:load(index,story,prepare) chama prepare(bytes,sceneId) antes de restaurar a história e retorna o candidato como terceiro resultado. Sem prepare não carrega o checkpoint (pode recuperar backup anterior). Backup mantém validação estrutural; a validação semântica é feita pelo jogo ao carregar. Sem garantia de atomicidade de disco.
 - Demo: F5/F9 e botões próprios do jogo para salvar/carregar o slot escolhido no player narrativo. Guarda posição, velocidade e tempo do personagem; reconstrói cenário, reseta input e efeitos cosméticos. Não serializa contatos Box2D, partículas, câmera exata ou objetos arbitrários. Jogos sem snapshot/restore continuam funcionando, mas não oferecem checkpoint interno.
 - Testes de codec, falhas de restauração, integração com resultado narrativo, backup, e restauração do jogo demonstrativo com Box2D real.
+
+## Manifesto de projeto 0.9.5
+- Project.new(definition), Project.encode(definition), Project.decode(bytes), Project:openEntry(). Cabeçalho LUAFPROJECT 1 e codec GameData limitado a 2 MiB, sem avaliação de Lua. O objeto mantém uma cópia por valor da definição; tratar manifest como imutável.
+- IDs ASCII estáveis; recursos image/atlas (PNG/JPEG) e audio (OGG/WAV/MP3) com caminhos relativos em assets/, sem segmentos de navegação, controles, unidades ou nomes reservados. O host deve montar somente recursos confiáveis, sem symlinks externos ou caminhos virtuais que sobreponham arquivos; não há sandbox de filesystem/decodificador de mídia.
+- Project:scene(id) cria uma Scene nova de objetos ordenados pai antes do filho, transformações, sprites e animações por atlas. Project:map(id) importa tiles esparsos, camadas e colisores compatíveis com Tilemap, e retorna o descritor do atlas. Project:preflight(resources) carrega imagens e verifica frames reais; arquivos de áudio são abertos somente por adaptador explícito Project:audioFactory(audio). Limite de 65535 frames por atlas.
+- Project:story() cria uma Narrative independente, sem views nesta versão; IDs de minigames precisam estar declarados e suas fábricas ainda são registradas explicitamente pelo host confiável. Nenhuma fábrica, script, shader ou módulo é carregado por caminho do manifesto. Entradas story ou scene; o host escolhe o runtime e mantém controle do loop.
+- Exemplo de definição em examples/project_manifest.lua (arte ilustrativa não incluída). A demo principal anterior continua independente. Importação de arquivos externos/cópia de mídia, rig declarativo, catálogo visual narrativo, componentes de física, editor e integração completa do player de projetos ainda pendentes. O manifesto não é formato JSON/TMX; migrações de versões futuras não automáticas.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
