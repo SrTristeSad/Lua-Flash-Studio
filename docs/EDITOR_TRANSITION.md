@@ -21,4 +21,7 @@ Base: core-1.0-rc1, commit 6b3c70ac9886b15ea9b0fd151a596bc75d1ea5cf. O código d
 Documento, workspace e preview implementados em editor/. Consulte [EDITOR_API.md](EDITOR_API.md). Testes Lua 5.1/5.4 aprovados no CI 47936817294. Próxima etapa: comandos especializados de edição e shell visual, sem fixar design unilateralmente.
 
 ## Editor 0.2
-Comandos de projeto/cenas/objetos/recursos e seleção independente implementados em editor/. Referências reescritas em renomeações e protegidas em exclusões; CI pendente. Próxima etapa: shell visual e integração de armazenamento/importação.
+Comandos de projeto/cenas/objetos/recursos e seleção independente implementados em editor/. Referências reescritas em renomeações e protegidas em exclusões; CI aprovado 47937655855. Próxima etapa: shell visual e integração de armazenamento/importação.
+
+## Editor 0.3
+Shell desktop funcional provisório em LÖVE: controller, listas, inspetor, viewport de marcadores, edição e preview. Executar love . --editor. Sem design final, sprites na edição ou gerenciador de projetos/importação. CI pendente.

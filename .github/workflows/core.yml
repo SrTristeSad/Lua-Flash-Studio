@@ -36,6 +36,7 @@ jobs:
       - run: lua5.1 tests/launcher_lifecycle_test.lua && lua5.4 tests/launcher_lifecycle_test.lua
       - run: lua5.1 tests/editor_document_test.lua && lua5.4 tests/editor_document_test.lua
       - run: lua5.1 tests/editor_commands_test.lua && lua5.4 tests/editor_commands_test.lua
+      - run: lua5.1 tests/editor_controller_test.lua && lua5.4 tests/editor_controller_test.lua
       - name: Informational core benchmark
         run: lua5.1 tests/benchmark_core.lua && lua5.4 tests/benchmark_core.lua
       - name: Real LÖVE physics tests
@@ -51,4 +52,11 @@ jobs:
           tempdir=$(mktemp -d)
           cp -r engine examples "$tempdir/"
           cp tests/love_graphics/*.lua "$tempdir/"
+          timeout 60 xvfb-run -a love "$tempdir"
+
+      - name: Real LÖVE editor smoke
+        run: |
+          tempdir=$(mktemp -d)
+          cp -r engine editor examples "$tempdir/"
+          cp tests/love_editor/*.lua "$tempdir/"
           timeout 60 xvfb-run -a love "$tempdir"

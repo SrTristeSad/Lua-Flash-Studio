@@ -61,8 +61,10 @@ Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/n
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
 
-## Editor 0.2 — fundação e comandos
+## Editor 0.3 — primeiro shell desktop
 
-Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Ainda sem interface gráfica; o núcleo validado permanece na branch core-1.0-rc1.
+Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Interface gráfica provisória; o núcleo validado permanece na branch core-1.0-rc1.
 
 Comandos transacionais de cenas, objetos e recursos, hierarquia, renomeação com referências e seleção independente. Arquivos físicos não são apagados por comandos do documento.
+
+Execute `love . --editor` para abrir o primeiro shell desktop. Crie/abra/salve um documento local, selecione cenas e objetos, arraste marcadores, edite transforms, desfaça/refaça e use Play/F6 para preview (Esc encerra). Layout provisório; viewport mostra origens, não sprites. Workspace local único, importação e gerenciador de projetos pendentes.
