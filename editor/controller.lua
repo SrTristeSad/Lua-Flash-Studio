@@ -4,14 +4,15 @@ local Workspace=require("editor.workspace")
 local Selection=require("editor.selection")
 local Preview=require("editor.preview")
 local Transform=require("engine.transform")
+local Media=require("editor.media")
 local Controller={}
 Controller.__index=Controller
 local function keys(t)
   local a={};for k in pairs(t or {}) do a[#a+1]=k end;table.sort(a);return a
 end
-function Controller.new(storage)
+function Controller.new(storage,store)
   return setmetatable({workspace=Workspace.new(storage),selection=Selection.new(),
-    preview=Preview.new(),status="",sceneId=nil,cache=nil},Controller)
+    preview=Preview.new(),status="",sceneId=nil,cache=nil,store=store},Controller)
 end
 function Controller:document() return self.workspace.document end
 function Controller:definition()
@@ -37,13 +38,29 @@ function Controller:_result(ok,reason)
 end
 function Controller:create(id,title,kind)
   if self.preview.player then return self:_result(false,"Stop preview first") end
-  local ok,result=self.workspace:create(id,title,kind)
+  local target=self.workspace
+  if self.store then
+    if self:document() and self:document():isDirty() then return self:_result(false,"unsaved changes") end
+    local ok,storage=pcall(self.store.storage,self.store,id,true)
+    if not ok then return self:_result(false,storage) end
+    target=Workspace.new(storage)
+  end
+  local ok,result=target:create(id,title,kind)
+  if ok then self.workspace=target end
   if ok then self.selection:clear();self.sceneId=nil end
   return self:_result(ok,result)
 end
-function Controller:open()
+function Controller:open(id)
   if self.preview.player then return self:_result(false,"Stop preview first") end
-  local ok,result=self.workspace:open()
+  local target=self.workspace
+  if self.store and id then
+    if self:document() and self:document():isDirty() then return self:_result(false,"unsaved changes") end
+    local ok,storage=pcall(self.store.storage,self.store,id,false)
+    if not ok then return self:_result(false,storage) end
+    target=Workspace.new(storage)
+  end
+  local ok,result=target:open()
+  if ok then self.workspace=target end
   if ok then self.selection:clear();self.sceneId=nil end
   return self:_result(ok,result)
 end
@@ -118,9 +135,15 @@ function Controller:addObject()
   if ok then self:select("object",name,self.sceneId) end
   return ok
 end
+function Controller:importAsset(id,ext,bytes,adapter,options)
+  if not self:document() or self.preview.player then return self:_result(false,"No editable project") end
+  return self:_result(Media.import(self:document(),id,ext,bytes,adapter,options))
+end
 function Controller:startPreview(options)
   if not self:document() then return self:_result(false,"No project") end
-  return self:_result(self.preview:start(self:document(),options))
+  local opts={};for k,v in pairs(options) do opts[k]=v end
+  opts.graphics,opts.audio=Media.backends(opts.graphics,opts.audio,self.workspace.storage.root)
+  return self:_result(self.preview:start(self:document(),opts))
 end
 function Controller:stopPreview() return self:_result(self.preview:stop()) end
 return Controller

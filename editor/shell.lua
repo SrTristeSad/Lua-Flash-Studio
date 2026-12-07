@@ -1,5 +1,6 @@
 -- Provisional desktop UI implemented with LÖVE primitives. No engine changes.
 local Text=require("engine.text")
+local StageView=require("editor.stage_view")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
@@ -8,9 +9,10 @@ local function inside(r,x,y) return r and x>=r.x and y>=r.y and x<r.x+r.w and y<
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
 function Shell.new(controller,options)
   return setmetatable({c=controller,g=options.graphics,font=options.font,options=options,
-    width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
+    stageView=StageView.new(),width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
 end
 function Shell:resize(w,h)
+  if self.closed then return end
   self.width=w;self.height=h;self.drag=nil;self.hits={}
   if self.c.preview.player then self.c.preview.player:resize(w,h) end
 end
@@ -43,7 +45,13 @@ end
 function Shell:_toolbar()
   local items={
     {"New 2D",function()self:_new("scene")end},{"New VN",function()self:_new("story")end},
-    {"Open",function()self.c:open()end},{"Save",function()self.c:save()end},
+    {"Open",function()
+      if self.c.store then
+        local list=self.c.store:list()
+        self.c.status=#list>0 and ("Projects: "..table.concat(list,", ")) or "No saved projects"
+        self:_prompt("Open project ID",list[1] or "",function(id)self.c:open(id)end)
+      else self.c:open() end
+    end},{"Save",function()self.c:save()end},
     {"Undo",function()self.c:history(false)end},{"Redo",function()self.c:history(true)end},
     {"Play",function()self:_preview()end}
   }
@@ -62,8 +70,9 @@ function Shell:_browser(r)
   if self.tab=="scene" then add=function() self:_prompt("Scene ID","scene",function(id)
     if self.c:command("addScene",id) then self.c:select("scene",id) end
   end) end
-  elseif self.tab=="object" then add=function() self.c:addObject() end end
-  if add then self:_button(rect(r.x+6,r.y+32,r.w-12,26),"+ Add",add) end
+  elseif self.tab=="object" then add=function() self.c:addObject() end
+  elseif self.tab=="asset" then add=function() self.c.status="Drop PNG/JPG/OGG/WAV/MP3 into the window" end end
+  if add then self:_button(rect(r.x+6,r.y+32,r.w-12,26),self.tab=="asset" and "Import (drop file)" or "+ Add",add) end
   local rows=self.c:rows(self.tab)
   local top=r.y+64
   local count=math.max(0,math.floor((r.y+r.h-top)/24))
@@ -85,7 +94,9 @@ function Shell:_inspector(r)
   local s=self.c.selection;local o=self.c:selectedObject();local def=self.c:definition()
   local y=r.y+34
   local function button(label,fn)
-    self:_button(rect(r.x+8,y,r.w-16,26),label,fn);y=y+31
+    local height=math.min(26,math.max(18,math.floor((r.h-65)/9)-3))
+    if y+height<=r.y+r.h then self:_button(rect(r.x+8,y,r.w-16,height),label,fn) end
+    y=y+height+3
   end
   if o then
     self:_text(o.id,r.x+8,y,"accent");y=y+24
@@ -99,6 +110,9 @@ function Shell:_inspector(r)
       end)
     end
     button(o.enabled==false and "Enable" or "Disable",function()self.c:command("setEnabled",s.scene,s.id,o.enabled==false)end)
+    button("Sprite",function() self:_prompt("Image/atlas asset ID (empty removes)",o.sprite and o.sprite.asset or "",function(id)
+      self.c:command("setSprite",s.scene,s.id,id~="" and {asset=id} or nil)
+    end)end)
     button("Rename",function() self:_prompt("Object ID",o.id,function(id)
       local scene,old=s.scene,s.id
       if self.c:command("renameObject",scene,old,id) then self.c:select("object",id,scene) end
@@ -139,6 +153,9 @@ function Shell:_viewport(r)
   local step=math.max(32,math.ceil(20/scale/32)*32)
   for x=0,w,step do self.g.line(view.x+x*scale,view.y,view.x+x*scale,view.y+view.h) end
   for y=0,h,step do self.g.line(view.x,view.y+y*scale,view.x+view.w,view.y+y*scale) end
+  local rendered,reason=pcall(self.stageView.draw,self.stageView,self.c,self.g,view,w,h)
+  if not rendered then self.c.status="Viewport: "..tostring(reason) end
+  self.g.setScissor(view.x,view.y,view.w,view.h)
   local objects=self.c:worldObjects()
   for _,o in ipairs(objects) do
     local x,y=view.x+o.matrix.tx*scale,view.y+o.matrix.ty*scale
@@ -178,6 +195,18 @@ function Shell:draw()
     end
   end)
   g.pop();if not ok then error(err,0) end
+end
+function Shell:importFile(filename,bytes)
+  if self.closed or self.modal or self.c.preview.player or not self.c:document() then return false end
+  local ext=filename:match("%.([A-Za-z0-9]+)$")
+  if not ext or not self.options.mediaAdapter then self.c.status="Unsupported import";return false end
+  local name=filename:match("[^/\\\\]+$") or filename
+  name=name:gsub("%.[^.]+$",""):gsub("[^A-Za-z0-9_%-]","_"):sub(1,64)
+  self:_prompt("Asset ID",name,function(id)
+    local adapter=self.options.mediaAdapter(self.c.workspace.storage)
+    if self.c:importAsset(id,ext,bytes,adapter) then self:_setTab("asset");self.c:select("asset",id) end
+  end)
+  return true
 end
 function Shell:_apply()
   local m=self.modal;if not m then return end

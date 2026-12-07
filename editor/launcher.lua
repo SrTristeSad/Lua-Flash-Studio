@@ -2,19 +2,23 @@
 local Controller=require("editor.controller")
 local Shell=require("editor.shell")
 local Platform=require("examples.platform_runtime")
+local Store=require("editor.project_store")
+local MediaLove=require("engine.media_love")
 local Launcher={}
 function Launcher.install()
   local fs=love.filesystem
-  assert(fs.createDirectory("editor-workspace"))
-  local storage={read=function(path)return fs.read("editor-workspace/"..path)end,
-    write=function(path,bytes)return fs.write("editor-workspace/"..path,bytes)end}
-  local c=Controller.new(storage)
-  if fs.getInfo("editor-workspace/project.lfs") then c:open()
-  else c:create("untitled","Untitled","scene") end
-  love.window.setTitle("Lua-Flash Studio | Editor 0.3")
+  local store=Store.new(fs)
+  local c=Controller.new(store:at("editor-workspace"),store)
+  if fs.getInfo("editor-workspace/project.lfs","file") then
+    c:open();c.status="Legacy workspace opened; files retained"
+  else
+    local list=store:list()
+    if #list>0 then c:open(list[1]) else c.status="Create a new project or open an existing ID" end
+  end
+  love.window.setTitle("Lua-Flash Studio | Editor 0.4")
   local w,h=love.graphics.getDimensions()
   local shell=Shell.new(c,{graphics=love.graphics,font=love.graphics.newFont(12),width=w,height=h,
-    physics=love.physics,audio=love.audio,factories={challenge=Platform.new},quit=function()love.event.quit()end})
+    physics=love.physics,audio=love.audio,mediaAdapter=function(storage)return MediaLove.adapter(love,assert(storage.createExclusive))end,factories={challenge=Platform.new},quit=function()love.event.quit()end})
   love.draw=function()shell:draw()end
   love.update=function(dt)shell:update(dt)end
   love.resize=function(w,h)if w>0 and h>0 then shell:resize(w,h)end end
@@ -36,6 +40,17 @@ function Launcher.install()
     love[event]=function(id,x,y) if not shell.closed and c.preview.player then
       c.preview.player:dispatch("pointer","touch",id,phase,x,y,shell.width,shell.height)
     end end
+  end
+  love.filedropped=function(file)
+    if shell.closed or shell.modal or c.preview.player or not c:document() then return end
+    local ok,err=pcall(function()
+      assert(file:open("r"))
+      local size=file:getSize();assert(size>0 and size<=32*1024*1024,"media size limit")
+      local bytes=file:read(size);assert(type(bytes)=="string" and #bytes==size,"could not read file")
+      shell:importFile(file:getFilename(),bytes)
+    end)
+    pcall(file.close,file)
+    if not ok then c.status=tostring(err) end
   end
   love.quit=function()return shell:quit()end
   return shell

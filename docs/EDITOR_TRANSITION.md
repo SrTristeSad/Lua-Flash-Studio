@@ -24,4 +24,7 @@ Documento, workspace e preview implementados em editor/. Consulte [EDITOR_API.md
 Comandos de projeto/cenas/objetos/recursos e seleção independente implementados em editor/. Referências reescritas em renomeações e protegidas em exclusões; CI aprovado 47937655855. Próxima etapa: shell visual e integração de armazenamento/importação.
 
 ## Editor 0.3
-Shell desktop funcional provisório em LÖVE: controller, listas, inspetor, viewport de marcadores, edição e preview. Executar love . --editor. Sem design final, sprites na edição ou gerenciador de projetos/importação. CI pendente.
+Shell desktop funcional provisório em LÖVE: controller, listas, inspetor, viewport de marcadores, edição e preview. Executar love . --editor. Sem design final, sprites na edição ou gerenciador de projetos/importação. CI aprovado 47938256405.
+
+## Editor 0.4
+Projetos locais separados, backup simples, importação por drop, backends de mídia escopados e sprites estáticos no viewport. CI pendente. Próxima etapa: ferramentas de cena e recursos avançados.
