@@ -29,6 +29,7 @@ jobs:
       - run: lua5.1 tests/project_presentation_test.lua && lua5.4 tests/project_presentation_test.lua
       - run: lua5.1 tests/project_advanced_test.lua && lua5.4 tests/project_advanced_test.lua
       - run: lua5.1 tests/network_tcp_test.lua && lua5.4 tests/network_tcp_test.lua
+      - run: lua5.1 tests/audit_regression_test.lua && lua5.4 tests/audit_regression_test.lua
       - name: Real LÖVE physics tests
         run: |
           sudo apt-get install -y love

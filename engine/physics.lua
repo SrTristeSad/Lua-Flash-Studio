@@ -15,11 +15,13 @@ function Physics.new(scene,backend,options)
   local maxSteps=num(options.maxSteps,8,1,32);assert(maxSteps%1==0)
   local self=setmetatable({scene=scene,p=backend,world=backend.newWorld(gx,gy,true),
     bodies={},joints={},queue={},acc=0,step=step,maxSteps=maxSteps,lastSteps=0,droppedTime=0,closed=false,updating=false},Physics)
-  self.world:setCallbacks(function(a,b)
-    self.queue[#self.queue+1]={kind="collision.begin",a=a:getUserData(),b=b:getUserData()}
-  end,function(a,b)
-    self.queue[#self.queue+1]={kind="collision.end",a=a:getUserData(),b=b:getUserData()}
-  end)
+  local function enqueue(kind,a,b)
+    -- Do not raise through the native Box2D callback.
+    if #self.queue>=8192 then self.queueOverflow=true;return end
+    self.queue[#self.queue+1]={kind=kind,a=a:getUserData(),b=b:getUserData()}
+  end
+  self.world:setCallbacks(function(a,b) enqueue("collision.begin",a,b) end,
+    function(a,b) enqueue("collision.end",a,b) end)
   scene.physics=self
   return self
 end
@@ -223,7 +225,8 @@ function Physics:update(dt)
     end
   end)
   self.updating=false
-  if not ok then self.queue={};error(err,0) end
+  if not ok then self.queue={};self.queueOverflow=nil;error(err,0) end
+  if self.queueOverflow then self.queue={};self.queueOverflow=nil;error("physics contact event budget exceeded",0) end
   local events=self.queue;self.queue={}
   for _,v in ipairs(events) do
     if self.closed then break end

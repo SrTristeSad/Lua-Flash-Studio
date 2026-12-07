@@ -33,20 +33,28 @@ local function validateCondition(c)
   name(c.var);assert(operators[c.op] and scalar(c.value),"invalid condition")
   if c.op~="eq" and c.op~="ne" then assert(finite(c.value),"ordered condition needs number") end
 end
+local function assign(self,key,value)
+  if self.variables[key]==nil then
+    local n=0
+    for _ in pairs(self.variables) do n=n+1 end
+    assert(n<1024,"too many variables")
+  end
+  self.variables[key]=value
+end
 local actions={}
 local function register(key,validate,run)
   actions[key]={validate=validate,run=run}
 end
 register("set",function(_,a)
   fields(a,{op=true,var=true,value=true});name(a.var);assert(scalar(a.value),"invalid value")
-end,function(self,a) self.variables[a.var]=a.value end)
+end,function(self,a) assign(self,a.var,a.value) end)
 register("add",function(_,a)
   fields(a,{op=true,var=true,value=true});name(a.var);assert(finite(a.value),"invalid increment")
 end,function(self,a)
   local v=self.variables[a.var]
   if v==nil then v=0 end
   assert(finite(v) and finite(v+a.value),"invalid sum")
-  self.variables[a.var]=v+a.value
+  assign(self,a.var,v+a.value)
 end)
 register("emit",function(_,a)
   fields(a,{op=true,event=true});name(a.event)

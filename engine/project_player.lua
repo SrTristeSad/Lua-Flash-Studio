@@ -286,7 +286,7 @@ function Player:load(index)
   -- Prepare independent story/host/stage; keep current state on failure.
   local candidate=setmetatable({},Player)
   for k,v in pairs(self) do candidate[k]=v end
-  candidate.audio=nil;candidate.audioRevision=nil
+  candidate.audio=nil;candidate.audioRevision=nil;candidate.stage=nil
   candidate.host=newHost(self);candidate.story=self.project:story()
   local ok,backup,resumed=self.slots:load(index,candidate.story,function(raw,id)
     return candidate.host:resume(raw,id,self.gameOptions)
@@ -307,10 +307,16 @@ end
 function Player:close()
   if self.closed then return end
   self.closed=true
-  if self.audio then self.audio:stopAll() end
-  if self.bridge then self.bridge:close() end
-  if self.host then self.host:close() end
-  if self.stage then self.stage:setView({},true) end
-  if self.scene and self.scene.physics then self.scene.physics:close() end
+  local first
+  local function attempt(fn,obj,...)
+    local ok,err=pcall(fn,obj,...)
+    if not ok and first==nil then first=tostring(err) end
+  end
+  if self.audio then attempt(self.audio.stopAll,self.audio) end
+  if self.bridge then attempt(self.bridge.close,self.bridge) end
+  if self.host then attempt(self.host.close,self.host) end
+  if self.stage then attempt(self.stage.setView,self.stage,{},true) end
+  if self.scene and self.scene.physics then attempt(self.scene.physics.close,self.scene.physics) end
+  if first then error(first,0) end
 end
 return Player

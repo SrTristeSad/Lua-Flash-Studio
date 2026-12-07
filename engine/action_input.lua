@@ -7,6 +7,11 @@ local function name(s)
   assert(type(s)=="string" and #s<=80 and s:match("^[A-Za-z0-9_.%-]+$"),"invalid input name")
   return s
 end
+-- LÖVE key constants also include punctuation (/, ;, [, etc.).
+local function code(s)
+  assert(type(s)=="string" and #s>=1 and #s<=80 and not s:find("[%c%s]"),"invalid input code")
+  return s
+end
 local function array(t,max)
   assert(type(t)=="table" and #t<=max,"invalid bindings")
   for k in pairs(t) do assert(type(k)=="number" and k%1==0 and k>=1 and k<=#t,"invalid index") end
@@ -21,7 +26,7 @@ local function validate(def)
     for _,b in ipairs(bindings) do
       assert(type(b)=="table","invalid binding")
       assert(b.kind=="key" or b.kind=="button" or b.kind=="axis" or b.kind=="virtual" or b.kind=="mouse","invalid binding kind")
-      name(b.code)
+      code(b.code)
       for k in pairs(b) do assert(k=="kind" or k=="code" or (b.kind=="axis" and (k=="direction" or k=="deadzone")),"invalid binding field") end
       if b.kind=="axis" then
         assert(b.direction==1 or b.direction==-1,"axis direction required")
@@ -69,7 +74,7 @@ function Actions:_refresh()
     self.events:emit("changed",c[1],c[3])
   end
 end
-local function digital(t,code,down) t[name(code)]=down and true or nil end
+local function digital(t,k,down) t[code(k)]=down and true or nil end
 function Actions:key(code,down) digital(self.keys,code,down);self:_refresh() end
 function Actions:mouseButton(code,down) digital(self.mouse,tostring(code),down);self:_refresh() end
 function Actions:setVirtual(values)
@@ -86,9 +91,9 @@ end
 function Actions:gamepadButton(device,code,down)
   digital(self:_pad(device).buttons,code,down);self:_refresh()
 end
-function Actions:gamepadAxis(device,code,v)
+function Actions:gamepadAxis(device,k,v)
   assert(type(v)=="number" and v>=-1 and v<=1,"invalid axis")
-  self:_pad(device).axes[name(code)]=v;self:_refresh()
+  self:_pad(device).axes[code(k)]=v;self:_refresh()
 end
 function Actions:disconnect(device) self.pads[device]=nil;self:_refresh() end
 function Actions:reset()

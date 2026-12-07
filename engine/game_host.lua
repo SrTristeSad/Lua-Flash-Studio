@@ -1,10 +1,21 @@
 -- Independent game runtime. No dialogue, narrative UI or fixed game genre.
 local Core=require("engine.core")
 local Data=require("engine.game_data")
+local Checkpoint=require("engine.checkpoint")
 local Host={}
 Host.__index=Host
 local function scalar(v)
   return type(v)=="boolean" or type(v)=="string" or (type(v)=="number" and v==v and math.abs(v)<math.huge)
+end
+local function cleanupPhysics(run)
+  local first
+  for _,scene in pairs(run.core.scenes) do
+    if scene.physics then
+      local ok,err=pcall(scene.physics.close,scene.physics)
+      if not ok and first==nil then first=tostring(err) end
+    end
+  end
+  return first
 end
 function Host.new(services)
   return setmetatable({services=services or {},registry={},active=nil},Host)
@@ -27,7 +38,7 @@ function Host:start(id,options)
   local ok,game=pcall(factory,context)
   if not ok or type(game)~="table" then
     self.active=nil
-    for _,scene in pairs(run.core.scenes) do if scene.physics then scene.physics:close() end end
+    cleanupPhysics(run)
     error(ok and "invalid game instance" or game,0)
   end
   run.game=game
@@ -49,10 +60,7 @@ function Host:checkpoint()
 end
 -- Construct a separate candidate host. Existing runtime is untouched on failure.
 function Host:resume(raw,expectedId,options)
-  assert(type(raw)=="string" and #raw<=256*1024,"invalid checkpoint size")
-  local d=Data.decode(raw)
-  assert(type(d)=="table" and type(d.id)=="string" and d.id==expectedId and type(d.state)=="table","wrong game checkpoint")
-  assert(type(d.version)=="number" and d.version>=1 and d.version<=1000000 and d.version%1==0,"invalid checkpoint version")
+  local d=Checkpoint.decode(raw,expectedId)
   local candidate=Host.new(self.services)
   for id,factory in pairs(self.registry) do candidate:register(id,factory) end
   local ok,err=pcall(function()
@@ -91,8 +99,9 @@ function Host:close()
   if not run then return end
   self.active=nil
   local ok,err=pcall(function() if run.game.close then run.game:close() end end)
-  for _,scene in pairs(run.core.scenes) do if scene.physics then scene.physics:close() end end
+  local cleanupError=cleanupPhysics(run)
   if not ok then error(err,0) end
+  if cleanupError then error(cleanupError,0) end
 end
 -- Completion is consumed outside the game's callbacks. false is a valid result.
 function Host:takeResult()

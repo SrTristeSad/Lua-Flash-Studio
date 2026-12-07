@@ -2,6 +2,7 @@
 -- Keep one validated previous copy; not a guarantee of atomic writes.
 local Save=require("engine.story_save")
 local Data=require("engine.game_data")
+local Checkpoint=require("engine.checkpoint")
 local MAGIC="LUAFGAME 1\n"
 local Slots={}
 Slots.__index=Slots
@@ -19,6 +20,7 @@ local function validate(bytes,storyId,story)
     if bytes:sub(1,#MAGIC)==MAGIC then
       local d=Data.decode(bytes:sub(#MAGIC+1))
       assert(type(d)=="table" and type(d.story)=="string" and type(d.game)=="string" and #d.game<=256*1024,"invalid gameplay envelope")
+      for k in pairs(d) do assert(k=="story" or k=="game","unknown save envelope field") end
       return Save.decode(d.story,storyId),d.game
     end
     return Save.decode(bytes,storyId)
@@ -27,7 +29,9 @@ local function validate(bytes,storyId,story)
   local Narrative=require("engine.narrative")
   local probe=Narrative.new(story.nodes,story.current)
   local valid=pcall(probe.restore,probe,s)
-  if valid and game and probe:node().kind~="minigame" then return false end
+  if valid and game then
+    if probe:node().kind~="minigame" or not pcall(Checkpoint.decode,game,probe:node().scene) then return false end
+  end
   return valid,s,game
 end
 function Slots:write(index,story,game)
@@ -36,8 +40,7 @@ function Slots:write(index,story,game)
   local bytes=Save.encode(self.storyId,story:snapshot())
   if game~=nil then
     assert(story:node().kind=="minigame" and type(game)=="string" and #game<=256*1024,"invalid gameplay save")
-    local d=Data.decode(game)
-    assert(type(d)=="table" and d.id==story:node().scene,"checkpoint does not match narrative")
+    Checkpoint.decode(game,story:node().scene)
     bytes=MAGIC..Data.encode({story=bytes,game=game})
   end
   local old=self.fs.read(file)

@@ -2,7 +2,7 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.9.15 experimental
+## Core 0.9.16 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -45,6 +45,8 @@ Apresentação declarativa de narrativas: tema, catálogos de tradução, áudio
 Cenas podem declarar HUD com botões que emitem eventos, barras e rótulos ligados a variáveis, colisores de camadas sólidas e juntas físicas. Personagens aceitam malhas com pesos por vértice. Adaptador LÖVE valida imagens e abertura/primeiro bloco de áudio importado; escrita exclusiva ainda deve ser fornecida pelo host.
 
 Rede experimental para desenvolvimento local: instale LuaSocket e execute `lua examples/network_server.lua` e, em outro terminal, `lua examples/network_client.lua`. TCP sem criptografia/autenticação, por padrão apenas localhost; não é servidor público pronto. Reconexão explícita inicia nova sessão e recebe snapshot completo.
+
+Primeira passagem da auditoria: [relatório e pendências](docs/CORE_AUDIT.md). Ainda não é candidato 1.0.
 
 ### Executar
 Com LÖVE 11.5 instalado, na raiz do projeto: `love .`
