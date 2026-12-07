@@ -8,7 +8,7 @@ local function volume(v)
 end
 function Audio.new(factory)
   assert(type(factory)=="function")
-  return setmetatable({factory=factory,master=1,channels={music=1,voice=1,effects=1},tracks={},maxEffects=16},Audio)
+  return setmetatable({factory=factory,master=1,channels={music=1,voice=1,effects=1},tracks={},maxEffects=16,paused={}},Audio)
 end
 function Audio:_apply(track)
   track.source:setVolume(self.master*self.channels[track.channel]*track.gain)
@@ -27,7 +27,7 @@ function Audio:stop(channel)
 end
 function Audio:update()
   for i=#self.tracks,1,-1 do
-    if not self.tracks[i].source:isPlaying() then table.remove(self.tracks,i) end
+    if not self.tracks[i].suspended and not self.tracks[i].source:isPlaying() then table.remove(self.tracks,i) end
   end
 end
 function Audio:play(channel,id,options)
@@ -51,8 +51,34 @@ function Audio:play(channel,id,options)
     for i,t in ipairs(self.tracks) do if t.channel==channel then count=count+1;first=first or i end end
     if count>=self.maxEffects then self.tracks[first].source:stop();table.remove(self.tracks,first) end
   end
-  source:play();self.tracks[#self.tracks+1]=track
+  if self.paused[channel] then track.suspended=true else source:play() end
+  self.tracks[#self.tracks+1]=track
   return source
+end
+-- Pause only the selected mixer channel (or all channels); preserve playheads.
+function Audio:pause(channel)
+  if channel==nil then
+    for c in pairs(self.channels) do self:pause(c) end
+    return
+  end
+  assert(self.channels[channel]~=nil,"unknown channel")
+  if self.paused[channel] then return end
+  self:update()
+  self.paused[channel]=true
+  for _,t in ipairs(self.tracks) do
+    if t.channel==channel and t.source:isPlaying() then t.source:pause();t.suspended=true end
+  end
+end
+function Audio:resume(channel)
+  if channel==nil then
+    for c in pairs(self.channels) do self:resume(c) end
+    return
+  end
+  assert(self.channels[channel]~=nil,"unknown channel")
+  self.paused[channel]=nil
+  for _,t in ipairs(self.tracks) do
+    if t.channel==channel and t.suspended then t.source:play();t.suspended=nil end
+  end
 end
 function Audio:isPlaying(channel)
   for _,t in ipairs(self.tracks) do if t.channel==channel and t.source:isPlaying() then return true end end
@@ -60,6 +86,6 @@ function Audio:isPlaying(channel)
 end
 function Audio:stopAll()
   for _,t in ipairs(self.tracks) do t.source:stop() end
-  self.tracks={}
+  self.tracks={};self.paused={}
 end
 return Audio

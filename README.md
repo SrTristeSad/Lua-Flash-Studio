@@ -2,7 +2,7 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.9.7 experimental
+## Core 0.9.8 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -31,6 +31,8 @@ Manifesto LUAFPROJECT 1: recursos por ID, caminhos relativos em assets/, atlas e
 Projetos declarativos agora aceitam catálogo de fundos, personagens e expressões (imagem ou atlas animado), além de views narrativas. Cenas independentes aceitam regras de eventos, condições e ações registradas, com fila e limite de execução, sem scripts embutidos.
 
 Controles por ações independentes por runtime: teclado, mouse, toque virtual, gamepad e eixos analógicos com deadzone, remapeamento por dados e ponte opcional para eventos visuais de entrada/colisões. O desafio usa teclado, toque e gamepad; não há tela de configuração de controles ainda.
+
+UI 2D opcional por runtime: painéis, rótulos, botões e barras, com âncoras responsivas, hierarquia, captura de ponteiro e tema. O desafio usa HUD de tempo e botões de save/load. Host permite pausa explícita de atualização sem bloquear desenho; mixer oferece pausa/retomada por canal.
 
 ### Executar
 Com LÖVE 11.5 instalado, na raiz do projeto: `love .`

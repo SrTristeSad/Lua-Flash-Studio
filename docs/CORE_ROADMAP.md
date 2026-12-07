@@ -9,9 +9,9 @@ O foco é a execução de visual novels e gameplay 2D independente em Lua/LÖVE.
 - [x] Rig 2D: FK, IK de dois elos, anexos rígidos, pesos CPU e renderização integrada (0.9.0, CI verde); timeline, crossfade e estados (0.9.1, CI verde 47870404735); integração de personagens narrativos e exemplo procedural (0.9.2, CI verde 47881272913).
 - [x] Capítulos, chamadas/retornos, variáveis locais/globais, versionamento e compatibilidade de saves narrativos (0.9.3, CI verde 47895524602).
 - [x] Persistência de gameplay opt-in, estado seguro por dados, retomada e integração com história; teste de save/load em jogo independente (0.9.4, CI verde 47896286972).
-- [ ] Manifesto versionado, referências de recursos, importação de mapas, validação de paths e limites; execução de cenas/histórias declarativas (0.9.5, CI verde 47897655697). Catálogo narrativo e views (0.9.6, CI a confirmar); player integrado e importação externa de mídia ainda pendentes.
-- [ ] Eventos visuais por dados, ações/condições registradas, API Lua e limites (0.9.6, CI a confirmar); adaptadores opt-in de input/colisões (0.9.7, CI a confirmar); integração do player pendente.
-- [ ] Input por ações e remapeamento, teclado, toque, mouse e gamepad (0.9.7, CI a confirmar); UI responsiva de runtime independente, melhorias de áudio e ciclo de vida pendentes.
+- [ ] Manifesto versionado, referências de recursos, importação de mapas, validação de paths e limites; execução de cenas/histórias declarativas (0.9.5, CI verde 47897655697). Catálogo narrativo e views (0.9.6, coberto pelo CI verde 47906529089); player integrado e importação externa de mídia ainda pendentes.
+- [ ] Eventos visuais por dados, ações/condições registradas, API Lua e limites (0.9.6, CI a confirmar); adaptadores opt-in de input/colisões (0.9.7, CI verde 47906529089); integração do player pendente.
+- [ ] Input por ações e remapeamento, teclado, toque, mouse e gamepad (0.9.7, CI verde 47906529089); UI responsiva de runtime independente, pausa de áudio por canal e lifecycle explícito (0.9.8, CI a confirmar).
 - [ ] Melhorias de física, iluminação por luz/oclusão, partículas e navegação; testes e orçamento de desempenho.
 - [ ] Extensões confiáveis, logging/diagnóstico e depuração; multiplayer opcional isolado do modo offline, teste de protocolo/loopback.
 - [ ] Auditoria de compatibilidade Lua 5.1/5.4 e LÖVE 11.5, testes reais gráficos/físicos, demonstrações integradas, documentação de API, regressões e limites.

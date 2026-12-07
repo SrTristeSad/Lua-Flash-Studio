@@ -70,8 +70,18 @@ function Host:dispatch(name,...)
   local method=run.game[name]
   if method then return method(run.game,...) end
 end
+-- Explicit lifecycle suspension; drawing remains possible for pause menus.
+function Host:setPaused(value)
+  assert(type(value)=="boolean","invalid pause state")
+  local r=self.active
+  if not r or r.done or (r.paused==true)==value then return false end
+  r.paused=value
+  self:dispatch(value and "pause" or "resume")
+  return true
+end
+function Host:isPaused() return self.active~=nil and self.active.paused==true end
 function Host:update(dt)
-  self:dispatch("update",dt)
+  if not self:isPaused() then self:dispatch("update",dt) end
 end
 function Host:draw(g,w,h)
   self:dispatch("draw",g,w,h)

@@ -1,4 +1,4 @@
-# Core 0.9.7 — arquitetura experimental
+# Core 0.9.8 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -141,6 +141,14 @@ sm:trigger("greet")
 - value(action), down(action), key(code,down), mouseButton(code,down), setVirtual(mapBoolean), gamepadButton(device,code,down), gamepadAxis(device,code,value), disconnect(device), reset(). Cada runtime mantém o próprio estado. Eventos pressed/released nas bordas e changed na variação de intensidade. Remap valida configuração antes de resetar; requer nova entrada. configuration() retorna cópia serializável; armazenamento de preferências e editor de remapeamento ainda não implementados.
 - LogicBridge.new(logic,actions,collisions) conecta input.pressed:<ação>, input.released:<ação> e regras de colisão explícitas {phase="begin"/"end",a,b,event}. Bridge:close() remove listeners. Eventos seguem fila e limites existentes; lógica executa depois da física. A ponte é opt-in por Lua confiável; não altera os controles de outros jogos.
 - Runtime da demo usa teclado, multitouch e gamepad (direcional, analógico esquerdo, A), libera estado ao perder foco, desconectar ou restaurar checkpoint. O próprio jogo define layout e ações. Remapeamento via context.options.bindings; sem interface global obrigatória. Não há polling de dispositivos ao recuperar foco; é necessário novo evento. Testes de múltiplas fontes, deadzone, remapeamento, desconexão e eventos. Hardware físico não homologado.
+
+## UI independente e ciclo de vida 0.9.8
+- UI.new(theme), add(id,definition), resize(w,h), rect(id), setText, setValue, draw(graphics), pointer(source,id,phase,x,y), reset(). Widgets panel/label/button/bar; âncoras x/y/w/h normalizadas e offsets dx/dy/dw/dh em pixels relativos ao pai. Ordem de desenho/inserção, hit-test reverso, clipping hierárquico, visibilidade/habilitação herdadas. Botão ativa no release dentro da área capturada; resize/reset cancelam capturas. Cada jogo decide encaminhamento de input e callbacks Lua confiáveis.
+- Até 512 widgets; tema por instância. Menus podem alternar visibilidade de painéis. Não inclui editor visual, text input, foco por teclado/gamepad, layout automático, navegação acessível, integração declarativa de UI ou remoção dinâmica nesta etapa.
+- Demo integra HUD com barra de tempo, status e botões de checkpoint; controles de gameplay continuam independentes. Botões da UI usam captura, não acionam ao simples toque inicial.
+- Host:setPaused(boolean), isPaused(): atualização congelada, desenho e despacho explícito permanecem disponíveis (jogo decide como tratar entradas e menus). Callbacks pause/resume opcionais; demo limpa input ao pausar. Não pausa automaticamente por perda de foco; callbacks existentes preservados.
+- Audio:pause(channel), resume(channel), sem argumento aplica todos os canais; preserva Sources suspensos e permite enfileirar reprodução durante pausa. stopAll limpa estado de pausa. O adaptador precisa de Source:pause(). Não inclui crossfade de música ou suspensão global automática.
+- Testes de geometria, captura, clipping lógico, lifecycle e mixer simulado; smoke gráfico real exercita os widgets. Homologação de layouts e áudio em dispositivos físicos pendente.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
