@@ -39,14 +39,17 @@ function Player:_wrap(text,width)
   local _,lines=self.font:getWrap(text,width);return lines
 end
 function Player:_audioSync(restoring)
-  if not self.audio then return end
   local n=self.story:node()
+  local a=n.audio or {}
+  if a.music~=nil then self.musicDirective=a.music end
+  if not self.audio then return end
   if self.audioRevision==self.story.revision then return end
   self.audioRevision=self.story.revision
   self.audio:stop("voice")
-  local a=n.audio or {}
-  if a.music==false then self.audio:stop("music")
-  elseif a.music then self.audio:play("music",a.music.asset,{volume=a.music.volume,loop=a.music.loop}) end
+  local music=a.music
+  if restoring then music=self.musicDirective end
+  if music==false then self.audio:stop("music")
+  elseif music then self.audio:play("music",music.asset,{volume=music.volume,loop=music.loop}) end
   if a.voice then self.audio:play("voice",a.voice.asset,{volume=a.voice.volume}) end
   if a.effect and not restoring then self.audio:play("effects",a.effect.asset,{volume=a.effect.volume}) end
 end
@@ -249,8 +252,8 @@ function Player:dispatch(event,...)
   end
   if event=="keypressed" then
     if a=="return" or a=="space" then return self:advance()
-    elseif a=="left" then self.choicePage=self.choicePage-1;self:_choices()
-    elseif a=="right" then self.choicePage=self.choicePage+1;self:_choices()
+    elseif a=="left" and self.story:node().kind=="choice" then self.choicePage=self.choicePage-1;self:_choices()
+    elseif a=="right" and self.story:node().kind=="choice" then self.choicePage=self.choicePage+1;self:_choices()
     elseif a=="f5" and self.slots then return self:save(1)
     elseif a=="f9" and self.slots then return self:load(1)
     elseif self.story:node().kind=="choice" then
@@ -272,11 +275,29 @@ function Player:dispatch(event,...)
     end
   end
 end
+function Player:_validatePresentation(d)
+  for k in pairs(d) do if k~="music" then return false end end
+  local m=d.music
+  if m==false then return true end
+  if type(m)~="table" then return false end
+  for k in pairs(m) do if k~="asset" and k~="volume" and k~="loop" then return false end end
+  if m.volume~=nil and (type(m.volume)~="number" or m.volume<0 or m.volume>1) then return false end
+  if m.loop~=nil and type(m.loop)~="boolean" then return false end
+  return pcall(self.project.asset,self.project,m.asset,"audio")
+end
+function Player:_legacyMusic()
+  local music=false
+  for _,h in ipairs(self.story.history) do
+    local a=self.story.nodes[h.id].audio
+    if a and a.music~=nil then music=a.music end
+  end
+  return music
+end
 function Player:save(index)
   assert(not self.closed and self.slots,"story saves unavailable")
   local success,ok,reason=pcall(function()
     local raw=self.host.active and self.host:checkpoint() or nil
-    return self.slots:write(index,self.story,raw)
+    return self.slots:write(index,self.story,raw,{music=self.musicDirective or false},function(d) return self:_validatePresentation(d) end)
   end)
   if not success then return false,tostring(ok) end
   return ok,reason
@@ -288,11 +309,13 @@ function Player:load(index)
   for k,v in pairs(self) do candidate[k]=v end
   candidate.audio=nil;candidate.audioRevision=nil;candidate.stage=nil
   candidate.host=newHost(self);candidate.story=self.project:story()
-  local ok,backup,resumed=self.slots:load(index,candidate.story,function(raw,id)
+  local ok,backup,resumed,presentation=self.slots:load(index,candidate.story,function(raw,id)
     return candidate.host:resume(raw,id,self.gameOptions)
-  end)
+  end,function(d) return self:_validatePresentation(d) end)
   if not ok then return false,backup end
   if resumed then candidate.host=resumed end
+  candidate.musicDirective=presentation and presentation.music or candidate:_legacyMusic()
+  if presentation and presentation.music==false then candidate.musicDirective=false end
   local prepared,err=pcall(function()
     initStory(candidate,candidate.story,candidate.host)
     candidate.playback:restoreSeen(candidate.story);candidate:_settle(true)
@@ -300,8 +323,14 @@ function Player:load(index)
   if not prepared then pcall(candidate.host.close,candidate.host);if candidate.stage then pcall(candidate.stage.setView,candidate.stage,{},true) end;return false,tostring(err) end
   self.host:close();self.stage:setView({},true)
   if self.audio then self.audio:stopAll();self.audioRevision=nil end
-  for _,k in ipairs({"host","story","stage","dialogue","playback","layout","camera","choicePage","gameRevision","gameNode"}) do self[k]=candidate[k] end
-  if self.audio and not self.host.active then self:_audioSync(true) end
+  for _,k in ipairs({"host","story","stage","dialogue","playback","layout","camera","choicePage","gameRevision","gameNode","musicDirective"}) do self[k]=candidate[k] end
+  if self.audio then
+    if self.host.active then
+      self.audio:pause("music")
+      local m=self.musicDirective
+      if m then self.audio:play("music",m.asset,{volume=m.volume,loop=m.loop}) end
+    else self:_audioSync(true) end
+  end
   return true,backup
 end
 function Player:close()

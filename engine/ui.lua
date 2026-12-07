@@ -1,4 +1,5 @@
 -- Optional screen-space widgets. Each game owns its UI, theme and input routing.
+local Text=require("engine.text")
 local UI={}
 UI.__index=UI
 local function finite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
@@ -28,7 +29,7 @@ function UI:add(id,d)
   assert(d.kind=="panel" or d.kind=="label" or d.kind=="button" or d.kind=="bar","unknown widget kind")
   assert(not d.parent or self.nodes[d.parent],"unknown UI parent")
   assert(d.onClick==nil or (d.kind=="button" and type(d.onClick)=="function"),"invalid click handler")
-  assert(d.text==nil or type(d.text)=="string","invalid widget text")
+  if d.text~=nil then Text.validate(d.text) end
   local n={id=id,kind=d.kind,parent=d.parent,visible=d.visible~=false,enabled=d.enabled~=false,
     text=d.text or "",value=number(d.value,0,0,1),onClick=d.onClick,
     x=number(d.x,0,0,1),y=number(d.y,0,0,1),w=number(d.w,1,0,1),h=number(d.h,1,0,1),
@@ -92,7 +93,7 @@ function UI:setValue(id,v)
   n.value=number(v,nil,0,1);assert(n.value~=nil,"missing bar value")
 end
 function UI:setText(id,text)
-  assert(type(text)=="string","invalid text");assert(self.nodes[id]).text=text
+  Text.validate(text);assert(self.nodes[id]).text=text
 end
 function UI:draw(g)
   g.push("all")

@@ -1,4 +1,5 @@
 -- Declarative, data-only story graph. Lua 5.1/5.4 compatible.
+local Text=require("engine.text")
 local Narrative={}
 Narrative.__index=Narrative
 local MAX_HISTORY=200
@@ -49,11 +50,12 @@ function Narrative.new(nodes,start,variables)
     assert(type(id)=="string" and id~="" and type(n)=="table")
     if n.kind=="say" then
       assert(type(n.text)=="string" and (n.speaker==nil or type(n.speaker)=="string"))
+      Text.validate(n.text);if n.speaker then Text.validate(n.speaker) end
       target(nodes,n.next)
     elseif n.kind=="choice" then
       assert(type(n.options)=="table" and #n.options>0)
       for _,o in ipairs(n.options) do
-        assert(type(o.text)=="string")
+        Text.validate(o.text)
         target(nodes,o.next)
         if o.when then validateCondition(o.when) end
         if o.set then copyVars(o.set) end

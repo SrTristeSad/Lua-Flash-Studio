@@ -1,22 +1,7 @@
 -- UTF-8 codepoint reveal, pagination and layout independent of graphics.
 local Dialogue={}
 Dialogue.__index=Dialogue
-local function ends(text)
-  local out={}
-  local i=1
-  while i<=#text do
-    local b=text:byte(i)
-    local n=b<128 and 1 or (b>=194 and b<=223 and 2) or (b>=224 and b<=239 and 3) or (b>=240 and b<=244 and 4)
-    assert(n and i+n-1<=#text,"invalid UTF-8")
-    for j=i+1,i+n-1 do local c=text:byte(j);assert(c>=128 and c<=191,"invalid UTF-8") end
-    if n>2 then
-      local c=text:byte(i+1)
-      assert(not (b==224 and c<160 or b==237 and c>=160 or b==240 and c<144 or b==244 and c>=144),"invalid UTF-8 scalar")
-    end
-    i=i+n;out[#out+1]=i-1
-  end
-  return out
-end
+local ends=require("engine.text").ends
 function Dialogue.new(speed)
   assert(type(speed)=="number" and speed>0 and speed<math.huge)
   return setmetatable({speed=speed,pages={""},page=1,count=0,boundaries={}},Dialogue)
@@ -52,11 +37,12 @@ function Dialogue:advance()
   return true
 end
 function Dialogue.layout(w,h,fontHeight)
-  local margin=math.max(8,math.min(24,w*.035))
-  local pad=math.max(8,math.min(20,w*.025))
+  assert(type(w)=="number" and type(h)=="number" and type(fontHeight)=="number" and w>=1 and h>=1 and fontHeight>0 and fontHeight<math.huge,"invalid dialogue dimensions")
+  local margin=math.min(math.max(8,math.min(24,w*.035)),(math.min(w,h)-1)/4)
+  local pad=math.min(math.max(8,math.min(20,w*.025)),(w-2*margin-1)/2,math.max(0,(h-2*margin-3*math.ceil(fontHeight*1.3))/2))
   local height=math.min(h-margin*2,math.max(fontHeight*6+pad*2,h*(w<h and .36 or .32)))
   local x,y=margin,h-margin-height
-  local line=math.ceil(fontHeight*1.3)
+  local line=math.min(math.ceil(fontHeight*1.3),math.max(1,(height-2*pad)/3))
   local bodyHeight=height-pad*2-line*2
   return {x=x,y=y,w=w-margin*2,h=height,pad=pad,line=line,
     bodyX=x+pad,bodyY=y+pad+line,bodyW=math.max(1,w-margin*2-pad*2),

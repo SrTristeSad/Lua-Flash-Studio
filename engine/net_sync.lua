@@ -25,7 +25,8 @@ function Server:attach(transport)
     return fields(d,"command") and type(d.command)=="table" and self.options.validateInput(id,d.command)==true
   end,function(d) self.options.input(id,d.command) end)
   local ok,err=pcall(function()
-    assert(p:send("snapshot",{tick=self.tick,state=self.options.snapshot()}))
+    local state=self.options.snapshot();assert(type(state)=="table","invalid snapshot")
+    assert(p:send("snapshot",{tick=self.tick,state=state}))
   end)
   if not ok then pcall(p.close,p);return nil,tostring(err) end
   self.peers[id]=p;self.order[#self.order+1]=id
@@ -36,15 +37,19 @@ function Server:detach(id)
   if not p then return false end
   self.peers[id]=nil
   for i,v in ipairs(self.order) do if v==id then table.remove(self.order,i);break end end
-  p:close()
-  if self.options.disconnected then self.options.disconnected(id) end
+  local ok,err=pcall(p.close,p)
+  local notified,reason=true,nil
+  if self.options.disconnected then notified,reason=pcall(self.options.disconnected,id) end
+  if not ok then return true,tostring(err) end
+  if not notified then return true,tostring(reason) end
   return true
 end
 function Server:poll()
-  local lost={}
-  for _,id in ipairs(self.order) do
-    local p=self.peers[id];local _,err=p:poll(16)
-    if err or p.closed then lost[#lost+1]=id end
+  local lost,order={},{}
+  for i,id in ipairs(self.order) do order[i]=id end
+  for _,id in ipairs(order) do
+    local p=self.peers[id]
+    if p then local _,err=p:poll(16);if err or p.closed then lost[#lost+1]=id end end
   end
   for _,id in ipairs(lost) do self:detach(id) end
 end
@@ -56,8 +61,8 @@ function Server:publish()
   self.tick=nextTick
   local lost={}
   for _,id in ipairs(self.order) do
-    local ok=self.peers[id]:send("snapshot",{tick=self.tick,state=state})
-    if not ok then lost[#lost+1]=id end
+    local ok,sent=pcall(self.peers[id].send,self.peers[id],"snapshot",{tick=self.tick,state=state})
+    if not ok or not sent then lost[#lost+1]=id end
   end
   for _,id in ipairs(lost) do self:detach(id) end
 end
@@ -90,7 +95,8 @@ function Client:poll()
 end
 function Client:snapshot() if self.state then return copy(self.state),self.tick end end
 function Client:close()
-  if self.protocol then self.protocol:close();self.protocol=nil end
+  local p=self.protocol;self.protocol=nil
   self.state=nil;self.tick=-1
+  if p then p:close() end
 end
 return Sync

@@ -1,11 +1,12 @@
 -- Explicit stable translation keys, literal fallback, no expression execution.
+local Text=require("engine.text")
 local Locale={}
 Locale.__index=Locale
 function Locale.new(catalog,language,fallback)
   assert(type(catalog)=="table" and type(language)=="string")
   for lang,entries in pairs(catalog) do
     assert(type(lang)=="string" and type(entries)=="table")
-    for k,v in pairs(entries) do assert(type(k)=="string" and type(v)=="string","invalid translation") end
+    for k,v in pairs(entries) do assert(type(k)=="string","invalid translation");Text.validate(v) end
   end
   assert(catalog[language],"unknown language")
   assert(not fallback or catalog[fallback],"unknown fallback")
