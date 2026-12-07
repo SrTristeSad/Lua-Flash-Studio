@@ -81,7 +81,17 @@ local function run()
   assert(player.scene.logic.variables.landed==true)
   assert(player.scene.physics:grounded("hero"))
   player:close();assert(not player.scene.physics)
-  print("Real LÖVE Box2D, project physics and gameplay checkpoint tests passed")
+  local advanced=Project.new({version=1,id="tiles-joints",title="Tiles",entry={kind="scene",id="level"},
+    assets={tiles={kind="atlas",path="assets/tiles.png",frameWidth=16,frameHeight=16}},
+    maps={level={width=4,height=4,size=16,atlas="tiles",layers={{name="solid",solid=true,tiles={{1,4,1},{2,4,1}}}}}},
+    scenes={level={objects={{id="a",transform={x=10,y=10}},{id="b",transform={x=20,y=10}}},
+    config={map="level",mapColliders={"solid"},physics={gravityY=0},bodies={a={},b={}},joints={{id="link",kind="distance",a="a",b="b"}}}}}})
+  local scene=advanced:scene("level")
+  local config=advanced:sceneConfig("level")
+  local phy=require("engine.scene_config").attachPhysics(advanced,scene,config,love.physics)
+  assert(phy.bodies["tile:solid:1"] and phy.joints.link and phy:stats().bodies==3)
+  scene:update(1/60);phy:close()
+  print("Real LÖVE Box2D, project physics, tile colliders and joints tests passed")
 end
 function love.load()
   local ok,err=xpcall(run,debug.traceback)

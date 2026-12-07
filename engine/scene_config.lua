@@ -3,6 +3,7 @@ local Actions=require("engine.action_input")
 local Controls=require("engine.virtual_controls")
 local Physics=require("engine.physics")
 local Data=require("engine.game_data")
+local HUD=require("engine.project_ui")
 local Config={}
 local function fields(t,allowed)
   assert(type(t)=="table","invalid scene config")
@@ -20,7 +21,7 @@ end
 local function bool(v) assert(v==nil or type(v)=="boolean","invalid scene flag") end
 local function event(s) assert(type(s)=="string" and #s<=96 and s:match("^[A-Za-z0-9_.:%-]+$"),"invalid event name") end
 function Config.validate(project,scene,cfg)
-  fields(cfg,{width=true,height=true,map=true,bindings=true,controls=true,physics=true,bodies=true,collisions=true})
+  fields(cfg,{width=true,height=true,map=true,bindings=true,controls=true,physics=true,bodies=true,collisions=true,joints=true,mapColliders=true,ui=true})
   opt(cfg,"width",1,16384);opt(cfg,"height",1,16384)
   local map
   if cfg.map then map=project:map(cfg.map) end
@@ -55,25 +56,62 @@ function Config.validate(project,scene,cfg)
     bool(b.fixedRotation);bool(b.bullet);bool(b.sensor);ids[#ids+1]=id
   end
   table.sort(ids)
+  local generated={}
+  local layers=cfg.mapColliders or {};array(layers,32)
+  if #layers>0 then assert(map and cfg.physics,"tile colliders require map and physics") end
+  local used,total={},0
+  for _,layer in ipairs(layers) do
+    assert(type(layer)=="string" and not used[layer],"invalid or duplicate collider layer")
+    used[layer]=true
+    for i,r in ipairs(map:colliders(layer)) do
+      total=total+1;assert(total+count<=4096,"total collider limit")
+      assert(r.w<=10000 and r.h<=10000,"tile collider exceeds physics dimensions")
+      local id="tile:"..layer..":"..i
+      assert(not scene.objects[id],"tile body ID conflict")
+      generated[id]=true
+    end
+  end
+  local joints=cfg.joints or {};array(joints,256)
+  if #joints>0 then assert(cfg.physics,"joints require physics") end
+  local jointIds={}
+  for _,j in ipairs(joints) do
+    fields(j,{id=true,a=true,b=true,kind=true,x=true,y=true,collide=true})
+    assert(type(j.id)=="string" and #j.id<=64 and j.id:match("^[A-Za-z0-9_%-]+$") and not jointIds[j.id],"invalid joint ID")
+    jointIds[j.id]=true
+    assert(bodies[j.a] and bodies[j.b] and j.a~=j.b,"unknown joint bodies")
+    assert(j.kind=="distance" or j.kind=="revolute","unsupported joint")
+    opt(j,"x",-1e6,1e6);opt(j,"y",-1e6,1e6);bool(j.collide)
+    if j.kind=="distance" then assert(j.x==nil and j.y==nil,"distance uses body centers") end
+  end
+  if cfg.ui then HUD.new(scene,cfg.ui) end
   local collisions=cfg.collisions or {};array(collisions,128)
   if #collisions>0 then assert(cfg.physics and scene.logic,"collision rules require physics and logic") end
   for _,c in ipairs(collisions) do
     fields(c,{a=true,b=true,phase=true,event=true})
-    assert(bodies[c.a] and bodies[c.b] and c.a~=c.b,"unknown collision bodies")
+    assert((bodies[c.a] or generated[c.a]) and (bodies[c.b] or generated[c.b]) and c.a~=c.b,"unknown collision bodies")
     assert(c.phase=="begin" or c.phase=="end","invalid collision phase");event(c.event)
   end
   return ids,map
 end
 function Config.copy(cfg) return Data.decode(Data.encode(cfg)) end
 function Config.attachPhysics(project,scene,cfg,backend)
-  local ids=Config.validate(project,scene,cfg)
+  local ids,map=Config.validate(project,scene,cfg)
   if not cfg.physics then return end
   assert(backend,"physics backend required")
   local p=Physics.new(scene,backend,cfg.physics)
+  local made={}
   local ok,err=pcall(function()
     for _,id in ipairs(ids) do p:add(id,cfg.bodies[id]) end
+    for _,layer in ipairs(cfg.mapColliders or {}) do
+      for _,id in ipairs(map:buildPhysics(layer,scene,p,"tile:"..layer)) do made[#made+1]=id end
+    end
+    for _,j in ipairs(cfg.joints or {}) do p:joint(j.id,j.a,j.b,j) end
   end)
-  if not ok then p:close();error(err,0) end
+  if not ok then
+    p:close()
+    for _,id in ipairs(made) do scene:remove(id) end
+    error(err,0)
+  end
   return p
 end
 return Config

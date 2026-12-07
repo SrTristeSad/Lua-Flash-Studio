@@ -46,8 +46,11 @@ end
 function Skin:build(g,image)
   assert(not self.mesh,"mesh already built")
   local mesh=g.newMesh(self:deform(),"triangles","dynamic")
-  mesh:setVertexMap(self.indices)
-  if image then mesh:setTexture(image) end
+  local ok,err=pcall(function()
+    mesh:setVertexMap(self.indices)
+    if image then mesh:setTexture(image) end
+  end)
+  if not ok then mesh:release();error(err,0) end
   self.mesh=mesh
   return mesh
 end

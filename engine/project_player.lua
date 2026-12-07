@@ -15,6 +15,7 @@ local Config=require("engine.scene_config")
 local Controls=require("engine.virtual_controls")
 local Audio=require("engine.audio")
 local Locale=require("engine.localization")
+local HUD=require("engine.project_ui")
 local Player={}
 Player.__index=Player
 local automatic={branch=true,set=true,chapter=true,call=true,["return"]=true}
@@ -104,7 +105,7 @@ function Player.new(project,options)
     initStory(self,entry,newHost(self))
     if options.filesystem then self.slots=Slots.new(scoped(options.filesystem,project.manifest.id),project.manifest.id,options.slotCount or 3) end
     local ok,err=pcall(self._settle,self,true)
-    if not ok then pcall(self.host.close,self.host);if self.audio then self.audio:stopAll() end;error(err,0) end
+    if not ok then pcall(self.host.close,self.host);pcall(self.stage.setView,self.stage,{},true);if self.audio then self.audio:stopAll() end;error(err,0) end
   else
     self.scene=entry
     local cfg=project:sceneConfig(entry.id)
@@ -118,6 +119,7 @@ function Player.new(project,options)
     end
     self.actions=Actions.new(cfg.bindings or {})
     self.controls=Controls.new(cfg.controls or {})
+    if cfg.ui then self.hud=HUD.new(entry,cfg.ui);self.hud.ui:resize(self.width,self.height) end
     Config.attachPhysics(project,entry,cfg,options.physics or self.services.physics)
     if self.scene.logic then
       self.bridge=Bridge.new(self.scene.logic,self.actions,cfg.collisions)
@@ -131,7 +133,7 @@ function Player.fromBytes(bytes,options) return Player.new(Project.decode(bytes)
 function Player:resize(w,h,font)
   assert(not self.closed)
   self.width=dim(w);self.height=dim(h);self.font=font or self.font
-  if self.kind=="scene" then self.controls:reset();self.actions:reset() end
+  if self.kind=="scene" then self.controls:reset();self.actions:reset();if self.hud then self.hud.ui:resize(w,h) end end
   if self.kind=="story" then
     self.camera=Camera.new(w,h);self.stage:resize(w,h)
     self.layout=Dialogue.layout(w,h,self.font:getHeight())
@@ -150,7 +152,7 @@ function Player:choose(index)
 end
 function Player:update(dt)
   assert(not self.closed and type(dt)=="number" and dt>=0 and dt<math.huge)
-  if self.kind=="scene" then self.scene:update(dt);return end
+  if self.kind=="scene" then self.scene:update(dt);if self.hud then self.hud:sync() end;return end
   if self.host.active then
     self.host:update(dt)
     local done,result=self.host:takeResult()
@@ -200,6 +202,7 @@ function Player:draw()
         g.setColor(.15,.2,.3,self.actions:down(r.action) and .95 or .65);g.rectangle("fill",r.x,r.y,r.w,r.h,6,6)
         g.setColor(1,1,1,1);g.printf(r.action,r.x,r.y+math.max(0,(r.h-self.font:getHeight())/2),r.w,"center")
       end
+      if self.hud then self.hud.ui:draw(g) end
       return
     end
     if self.host.active then self.host:draw(g,w,h);return end
@@ -233,8 +236,9 @@ function Player:dispatch(event,...)
     elseif event=="gamepadreleased" then self.actions:gamepadButton(a,b,false)
     elseif event=="gamepadaxis" then self.actions:gamepadAxis(a,b,c)
     elseif event=="joystickremoved" then self.actions:disconnect(a)
-    elseif event=="focus" and not a then self.controls:reset();self.actions:reset()
+    elseif event=="focus" and not a then self.controls:reset();self.actions:reset();if self.hud then self.hud.ui:reset() end
     elseif event=="pointer" then
+      if self.hud and self.hud.ui:pointer(a,b,c,d,e) then return true end
       self.controls:pointer(a,b,c,d,e,self.width,self.height)
       local values={}
       for _,r in ipairs(self.controls.buttons) do values[r.action]=self.controls:down(r.action) end
@@ -293,7 +297,7 @@ function Player:load(index)
     initStory(candidate,candidate.story,candidate.host)
     candidate.playback:restoreSeen(candidate.story);candidate:_settle(true)
   end)
-  if not prepared then pcall(candidate.host.close,candidate.host);return false,tostring(err) end
+  if not prepared then pcall(candidate.host.close,candidate.host);if candidate.stage then pcall(candidate.stage.setView,candidate.stage,{},true) end;return false,tostring(err) end
   self.host:close();self.stage:setView({},true)
   if self.audio then self.audio:stopAll();self.audioRevision=nil end
   for _,k in ipairs({"host","story","stage","dialogue","playback","layout","camera","choicePage","gameRevision","gameNode"}) do self[k]=candidate[k] end

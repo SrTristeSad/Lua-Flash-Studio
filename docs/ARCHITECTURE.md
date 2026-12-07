@@ -1,4 +1,4 @@
-# Core 0.9.13 — arquitetura experimental
+# Core 0.9.14 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -182,6 +182,13 @@ sm:trigger("greet")
 - Expressão de personagem pode conter {rig={width,height,bones,parts,clips,initial}}. Bones seguem Skeleton; parts {bone,asset,x,y,rotation,scaleX,scaleY,originX,originY} referem imagens (não atlas). Clips seguem RigTimeline. Fábrica interna confiável instancia rig e timeline independentes por ator. Origem do rig deve ser definida pelo autor, normalmente pés em (0,0). Sem malhas, IK ou estados declarativos nesta versão; APIs Lua preservadas.
 - Nó visível pode declarar audio={music={asset,volume,loop},voice={asset,volume},effect={asset,volume}}. music=false para parar, omissão mantém faixa corrente; voz reinicia a cada nó, efeitos tocam na entrada. Player usa backend options.audio ou services.audio; sem backend permanece silencioso. Auto aguarda voz; minigame pausa música e interrompe voz/efeitos. Revisão evita repetir áudio ao redimensionar/traduzir. Load prepara candidato sem áudio e após sucesso reinicia apenas música/voz explicitamente declaradas no nó salvo, sem repetir efeito; não reconstrói música herdada, playhead ou áudio de gameplay. Fechamento para mixer.
 - Teste simulado de tradução, timeline, independência de rig, áudio e auto. UI declarativa, juntas/colisores de mapas, malhas declarativas, mídia real e transporte online ainda pendentes.
+
+## HUD, malhas e física declarativa 0.9.14
+- scenes[id].config.ui={theme,widgets}: até 128 widgets ordenados, pai antes do filho; campos de UI existentes, id, event opcional em botão (emite na fila Logic), var em barra/rótulo. min/max normalizam barra (default 0..1), texto de rótulo é prefixo. Atualização após lógica, captura de ponteiro antes de controles de gameplay. Sem editor, foco de menu por gamepad ou UI narrativa customizada por manifesto.
+- config.mapColliders lista camadas sólidas do mapa, cria corpos estáticos por segmento horizontal com IDs tile:<camada>:<índice>. Limite conjunto de 4096 corpos, dimensão máxima 10000 px. config.joints lista {id,a,b,kind,x,y,collide}, tipos distance/revolute, apenas corpos explícitos; colisões podem referenciar IDs de tiles gerados. Falha de montagem fecha mundo e remove objetos de tile criados. Polígonos continuam na API Lua.
+- rig.meshes lista {asset,vertices,triangles}, imagens comuns, UV normalizado, pesos 1..4 por vértice; até 32 malhas e 8192 vértices somados por rig, partes rígidas opcionais. Desenha partes rígidas e depois malhas. GPU mesh independente por instância, descarte no Stage; Skin:build libera mesh em erro de configuração. Sem IK/estado declarativo.
+- MediaLove.adapter(love,createExclusive) usa FileData, ImageData e Sound Decoder. Valida dimensões de imagem (até 8192 por eixo e 16 MP após decodificar), divisibilidade/limite de atlas, duração e primeiro bloco de áudio (não valida todos os frames). Não garante limite de memória do decodificador antes da abertura. Writer exclusivo continua responsabilidade do host; sem seletor de arquivos ou garantia de atomicidade da API LÖVE.
+- Testes de HUD, captura, malhas e ciclo de vida simulado, Box2D real para tiles/juntas e decodificação PNG real. Validação de áudio real e dispositivo físico pendentes.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
