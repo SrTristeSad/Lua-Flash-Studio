@@ -39,4 +39,7 @@ Inspetor rolável, propriedades de sprite, corpos físicos, dimensões/gravidade
 Comandos narrativos, navegador de conexões e inspetor de nós, escolhas, ramificações, catálogos, atores, áudio e minigames por fábrica. CI aprovado 47941218671. Prioridade reformulada: composição reutilizável antes de ampliar grafo narrativo.
 
 ## Editor 0.8 — composição
-Instâncias visuais de cenas reutilizáveis, integração editor/runtime, limites e validação. [Arquitetura e limitações](COMPOSITION.md). CI pendente. Próximo: host de atividades independentes e sinais, depois WebView opcional.
+Instâncias visuais de cenas reutilizáveis, integração editor/runtime, limites e validação. [Arquitetura e limitações](COMPOSITION.md). CI aprovado 47944349152.
+
+## Editor 0.9 — autoria visual de VN
+Palco narrativo real, seleção de imagens importadas, posicionamento por mouse, criação rápida de diálogo e duas rotas a partir de final. Links preservados; animação de sprites/rig no palco opcional. Editor 2D permanece independente. CI pendente. Próxima prioridade: grafo de rotas, edição direta de texto e timeline visual; em paralelo, atividades 2D opcionais e sinais. Interface ainda provisória.

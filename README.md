@@ -1,6 +1,6 @@
 # Lua-Flash Studio
 
-Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
+Engine de visual novels em Lua com ferramentas 2D avançadas para animações e minijogos opcionais. Baseada no Lua-Flash original, que permanece independente e intacto.
 
 ## Core 1.0 RC1 — candidato de desenvolvimento
 
@@ -61,7 +61,7 @@ Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/n
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
 
-## Editor 0.8 — composição reutilizável
+## Editor 0.9 — autoria visual de VN
 
 Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Interface gráfica provisória; o núcleo validado permanece na branch core-1.0-rc1.
 
@@ -78,3 +78,5 @@ Inspetor rolável com propriedades de sprite e física; aba Anim cria clips de a
 Aba Story cria nós e navega por links; inspetor edita diálogos, escolhas, condições, atores, fundos, áudio e minigames por fábrica registrada. Play executa o runtime real. Grafo livre e composição visual ainda pendentes.
 
 Aba Objects: + Instance referencia cena visual reutilizável. Editar a fonte atualiza instâncias em nova construção; estado independente. [Arquitetura](docs/COMPOSITION.md). Core RC1 preservado em branch; main estende o manifesto de forma retrocompatível para arquivos antigos.
+
+Na aba Story: Stage mostra cenário e atores reais, Background e + Character escolhem imagens importadas, arrastar reposiciona atores, + Dialogue insere falas, + 2 Routes transforma um final em duas escolhas, Links navega destinos. Animate reproduz animações no palco. O editor 2D continua disponível; grafo livre, timeline e atividades opcionais ainda pendentes.

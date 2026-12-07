@@ -142,4 +142,67 @@ function S.formatScalar(v)
   if type(v)=="boolean" then return tostring(v) end
   return "s:"..tostring(v)
 end
+-- Quick authoring: IDs are generated, references committed atomically.
+local function fresh(t,prefix)
+  local i=1
+  while t[prefix.."_"..i] do i=i+1 end
+  return prefix.."_"..i
+end
+local function visible(n)
+  assert(n.kind=="say" or n.kind=="choice" or n.kind=="end","select a visual node")
+end
+function S.useBackgroundAsset(doc,name,asset)
+  return doc:edit("Choose background image",function(d)
+    local n=node(d,name);visible(n)
+    local a=assert(d.assets[asset],"unknown image")
+    assert(a.kind=="image" or a.kind=="atlas","visual asset required")
+    d.catalog=d.catalog or {};d.catalog.backgrounds=d.catalog.backgrounds or {}
+    local b=d.catalog.backgrounds
+    local key=asset
+    if b[key] and (b[key].asset~=asset or b[key].animation or b[key].frame) then key=fresh(b,"background") end
+    b[key]=b[key] or {asset=asset}
+    n.view=n.view or {};n.view.background=key
+  end)
+end
+function S.useCharacterAsset(doc,name,asset)
+  return doc:edit("Add character image",function(d)
+    local n=node(d,name);visible(n)
+    local a=assert(d.assets[asset],"unknown image")
+    assert(a.kind=="image" or a.kind=="atlas","visual asset required")
+    d.catalog=d.catalog or {};d.catalog.characters=d.catalog.characters or {}
+    local chars=d.catalog.characters;local key=asset
+    if chars[key] and (not chars[key].expressions.default or chars[key].expressions.default.asset~=asset or chars[key].expressions.default.rig or chars[key].expressions.default.animation or chars[key].expressions.default.frame) then
+      key=fresh(chars,"character")
+    end
+    chars[key]=chars[key] or {expressions={default={asset=asset}}}
+    n.view=n.view or {};n.view.actors=n.view.actors or {}
+    for _,actor in ipairs(n.view.actors) do if actor.id==key then return end end
+    local positions={.5,.25,.75,.125,.875}
+    n.view.actors[#n.view.actors+1]={id=key,expression="default",x=positions[#n.view.actors+1] or .5,y=.85,height=.8}
+  end)
+end
+function S.appendDialogue(doc,name,speaker,text)
+  return doc:edit("Add dialogue",function(d)
+    local n=node(d,name);local nodes=d.story.nodes
+    assert(n.kind=="say" or n.kind=="end","select a dialogue or ending")
+    if n.kind=="end" then
+      local ending=fresh(nodes,"end")
+      nodes[ending]={kind="end",view=n.view and copy(n.view)}
+      n.kind="say";n.speaker=speaker;n.text=text;n.next=ending
+    else
+      local nextId=fresh(nodes,"dialogue")
+      nodes[nextId]={kind="say",speaker=speaker,text=text,next=n.next,view=n.view and copy(n.view)}
+      n.next=nextId
+    end
+  end)
+end
+function S.branchEnding(doc,name,first,second)
+  return doc:edit("Create two routes",function(d)
+    local n=node(d,name);assert(n.kind=="end","select an ending to branch")
+    local nodes=d.story.nodes
+    local a=fresh(nodes,"route");nodes[a]={kind="end",view=n.view and copy(n.view)}
+    local b=fresh(nodes,"route");nodes[b]={kind="end",view=n.view and copy(n.view)}
+    n.kind="choice";n.options={{text=first,next=a},{text=second,next=b}}
+  end)
+end
 return S

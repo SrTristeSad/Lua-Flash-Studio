@@ -1,0 +1,22 @@
+local D=require("editor.document")
+local C=require("editor.commands")
+local P=require("engine.project")
+local d=D.new("quick","Quick story","story")
+assert(C.addAsset(d,"room",{kind="image",path="assets/room.png"}))
+assert(C.addAsset(d,"hero",{kind="image",path="assets/hero.png"}))
+assert(C.useBackgroundAsset(d,"start","room"))
+assert(C.useCharacterAsset(d,"start","hero"))
+assert(C.appendDialogue(d,"start","Hero","Hello"))
+local n=d:definition().story.nodes.start
+assert(n.kind=="say" and n.view.background=="room" and n.view.actors[1].id=="hero")
+local ending=n.next
+assert(C.appendDialogue(d,"start","Hero","Second"))
+local second=d:definition().story.nodes.start.next
+assert(second~=ending and d:definition().story.nodes[second].next==ending)
+assert(C.branchEnding(d,ending,"Yes","No"))
+local p=P.decode(d:encode());local s=p:story()
+assert(s:advance() and s:advance())
+assert(#s:options()==2 and s:choose(2) and s:node().kind=="end")
+assert(d:undo());assert(d:definition().story.nodes[ending].kind=="end")
+assert(not C.useCharacterAsset(d,"start","missing"))
+print("Quick visual novel authoring passed")

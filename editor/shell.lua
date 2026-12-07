@@ -5,6 +5,7 @@ local Tools=require("editor.stage_tools")
 local Frames=require("editor.frame_sequence")
 local Media=require("editor.media")
 local Story=require("editor.story_commands")
+local StoryStage=require("editor.story_stage")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
@@ -13,11 +14,11 @@ local function inside(r,x,y) return r and x>=r.x and y>=r.y and x<r.x+r.w and y<
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
 function Shell.new(controller,options)
   return setmetatable({c=controller,g=options.graphics,font=options.font,options=options,
-    stageView=StageView.new(),zoom=1,panX=0,panY=0,tool="move",snap=false,inspectorOffset=0,animate=false,width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
+    stageView=StageView.new(),storyStage=StoryStage.new(),storyMode="stage",zoom=1,panX=0,panY=0,tool="move",snap=false,inspectorOffset=0,animate=false,width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
 end
 function Shell:resize(w,h)
   if self.closed then return end
-  self.width=w;self.height=h;self.drag=nil;self.pan=nil;self.hits={}
+  self.width=w;self.height=h;self.drag=nil;self.pan=nil;self.hits={};self.storyDrag=nil
   if self.c.preview.player then self.c.preview.player:resize(w,h) end
 end
 function Shell:_fill(r,color)
@@ -34,7 +35,7 @@ end
 function Shell:_prompt(label,value,apply,multiline)
   self.modal={label=label,value=tostring(value or ""),apply=apply,multiline=multiline==true}
 end
-function Shell:_setTab(tab) self.tab=tab;self.offset=0 end
+function Shell:_setTab(tab) self.tab=tab;self.offset=0;self.storyDrag=nil;self.storyPicker=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
     self.c:create(id,id,kind);self:_setTab(kind=="scene" and "scene" or "node")
@@ -61,7 +62,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.8  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.9  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -403,7 +404,7 @@ function Shell:_storyInspector(button,id,n,d)
   field("Rename node",id,function(v)if self.c:command("renameNode",id,v) then self.c:select("node",v) end end)
   button("Delete node",function()self.c:command("removeNode",id)end)
 end
-function Shell:_storyView(r)
+function Shell:_storyLinksView(r)
   local d=self.c:definition()
   if not d or not d.story then self:_text("Create a story from the Story tab",r.x+12,r.y+12,"muted");return end
   local s=d.story;local id=self.c.selection.kind=="node" and self.c.selection.id or s.start
@@ -425,6 +426,87 @@ function Shell:_storyView(r)
     y=y+31
   end
   self.storyRect=r
+end
+function Shell:_storyView(r)
+  local d=self.c:definition()
+  if not d or not d.story then self.storyStage:clear();return self:_storyLinksView(r) end
+  local id=self.c.selection.kind=="node" and self.c.selection.id or d.story.start
+  local n=d.story.nodes[id];if not n then return end
+  self.storyRect=r
+  local bw=(r.w-12)/3
+  self:_button(rect(r.x+4,r.y+2,bw,25),"Stage",function()self.storyMode="stage";self.storyPicker=nil end,self.storyMode=="stage")
+  self:_button(rect(r.x+6+bw,r.y+2,bw,25),"Links",function()self.storyMode="links";self.storyPicker=nil end,self.storyMode=="links")
+  self:_button(rect(r.x+8+2*bw,r.y+2,bw,25),"Animate",function()self.animate=not self.animate end,self.animate)
+  local inner=rect(r.x,r.y+29,r.w,r.h-29)
+  if self.storyMode=="links" or (n.kind~="say" and n.kind~="choice" and n.kind~="end") then
+    self.storyStage:clear();self.storyDrag=nil;self.storyPicker=nil;return self:_storyLinksView(inner)
+  end
+  if self.c.selection.kind~="node" then self.c:select("node",id) end
+  local p=self.storyPicker
+  if p and (p.id~=id or p.doc~=self.c:document()) then self.storyPicker=nil;p=nil end
+  if p then
+    self.storyStage.rect=nil
+    self:_text(p.mode=="background" and "Choose a background image" or "Choose a character image",inner.x+8,inner.y+6,"accent")
+    local assets={}
+    for name,a in pairs(d.assets) do if a.kind=="image" or a.kind=="atlas" then assets[#assets+1]=name end end
+    table.sort(assets)
+    local count=math.max(1,math.floor((inner.h-64)/29))
+    p.offset=math.max(0,math.min(p.offset or 0,math.max(0,#assets-count)))
+    if #assets==0 then self:_text("Import images using Assets first.",inner.x+8,inner.y+36,"muted") end
+    for i=p.offset+1,math.min(#assets,p.offset+count) do
+      local name=assets[i]
+      self:_button(rect(inner.x+8,inner.y+30+(i-p.offset-1)*29,inner.w-16,26),name,function()
+        self.c:command(p.mode=="background" and "useBackgroundAsset" or "useCharacterAsset",id,name);self.storyPicker=nil
+      end)
+    end
+    local w=(inner.w-20)/3
+    self:_button(rect(inner.x+4,inner.y+inner.h-28,w,25),"Prev",function()p.offset=math.max(0,p.offset-count)end)
+    self:_button(rect(inner.x+8+w,inner.y+inner.h-28,w,25),"Cancel",function()self.storyPicker=nil end)
+    self:_button(rect(inner.x+12+2*w,inner.y+inner.h-28,w,25),"Next",function()p.offset=math.min(math.max(0,#assets-count),p.offset+count)end)
+    return
+  end
+  local w=math.min(inner.w-16,(inner.h-101)*16/9);local h=w*9/16
+  if w<20 or h<20 then return end
+  local stage=rect(inner.x+(inner.w-w)/2,inner.y+5,w,h)
+  self:_fill(stage,"bg")
+  local ok,err=pcall(self.storyStage.draw,self.storyStage,self.c,self.g,id,stage)
+  if not ok then self.storyStage:clear();self.c.status="Story stage: "..tostring(err) end
+  self.g.setScissor(stage.x,stage.y,stage.w,stage.h)
+  local panel=rect(stage.x+6,stage.y+stage.h*.75,stage.w-12,stage.h*.25-5)
+  self.g.setColor(.08,.1,.14,.86);self.g.rectangle("fill",panel.x,panel.y,panel.w,panel.h)
+  self.g.setScissor(panel.x,panel.y,panel.w,panel.h)
+  self:_text(n.speaker or id,panel.x+6,panel.y+3,"accent")
+  local body=n.kind=="say" and n.text or n.kind=="choice" and table.concat((function()local t={};for _,o in ipairs(n.options) do t[#t+1]=o.text end;return t end)()," / ") or "End"
+  self.g.setColor(colors.text);self.g.printf(body,panel.x+6,panel.y+18,math.max(1,panel.w-12))
+  self.g.setScissor()
+  if self.storyDrag then
+    local a=self.storyDrag.actor
+    local x,y=StoryStage.position(self.storyDrag,self.storyDrag.mx or self.storyDrag.x,self.storyDrag.my or self.storyDrag.y)
+    self.g.setColor(colors.accent);self.g.circle("line",stage.x+x*w,stage.y+y*h,7)
+  end
+  local y=stage.y+h+6;local b=(inner.w-20)/3
+  local function pick(mode)self.storyPicker={id=id,doc=self.c:document(),mode=mode,offset=0};self.storyDrag=nil end
+  self:_button(rect(inner.x+4,y,b,25),"Background",function()pick("background")end)
+  self:_button(rect(inner.x+8+b,y,b,25),"+ Character",function()pick("character")end)
+  self:_button(rect(inner.x+12+2*b,y,b,25),"Edit text",function()
+    if n.kind=="say" then self:_prompt("Dialogue",n.text,function(t)self.c:command("patchNode",id,{text=t})end,true)
+    else self.c.status="Select a dialogue to edit text" end
+  end)
+  y=y+29
+  self:_button(rect(inner.x+4,y,b,25),"+ Dialogue",function()
+    self:_prompt("Speaker",n.speaker or "",function(speaker)
+      self:_prompt("Dialogue","",function(t)
+        if self.c:command("appendDialogue",id,speaker,t) and n.kind=="say" then self.c:select("node",self.c:definition().story.nodes[id].next) end
+      end,true)
+    end)
+  end)
+  self:_button(rect(inner.x+8+b,y,b,25),"+ 2 Routes",function()
+    if n.kind~="end" then self.c.status="Select an ending to create two routes";return end
+    self:_prompt("First choice","",function(a)self:_prompt("Second choice","",function(b)self.c:command("branchEnding",id,a,b)end)end)
+  end)
+  self:_button(rect(inner.x+12+2*b,y,b,25),"Next",function()
+    if n.next then self.c:select("node",n.next) else self.storyMode="links" end
+  end)
 end
 function Shell:_viewport(r)
   self:_fill(r,"stage")
@@ -570,7 +652,7 @@ function Shell:keypressed(key,ctrl,shift)
   elseif ctrl and key=="z" then return self.c:history(shift==true)
   elseif ctrl and key=="y" then return self.c:history(true)
   elseif key=="f6" then return self:_preview()
-  elseif key=="escape" then self.drag=nil;self.pan=nil
+  elseif key=="escape" then self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil
   elseif key=="g" then self.tool="move"
   elseif key=="r" then self.tool="rotate"
   elseif key=="s" and not ctrl then self.tool="scale" end
@@ -588,6 +670,10 @@ function Shell:pointer(phase,x,y,button)
   if button~=1 then return end
   if phase=="down" then
     for i=#self.hits,1,-1 do local hit=self.hits[i];if inside(hit.r,x,y) then hit.fn();return end end
+    if not self.modal and self.tab=="node" and self.storyMode=="stage" and not self.storyPicker then
+      self.storyDrag=self.storyStage:begin(self.c,self.c.selection.id,x,y)
+      return
+    end
     if not self.modal and v and inside(v.clip,x,y) then
       local wx,wy=Tools.world(v,x,y)
       local id
@@ -605,6 +691,10 @@ function Shell:pointer(phase,x,y,button)
         else self.c.status=err end
       else self.c.selection:clear() end
     end
+  elseif self.storyDrag and phase=="move" then
+    self.storyDrag.mx=x;self.storyDrag.my=y
+  elseif self.storyDrag and phase=="up" then
+    local drag=self.storyDrag;self.storyDrag=nil;self.storyStage:commit(self.c,drag,x,y)
   elseif self.drag and v and phase=="move" then
     local d=self.drag;local wx,wy=Tools.world(v,x,y)
     local values=Tools.change(d,wx,wy,self.snap)
@@ -640,7 +730,7 @@ end
 function Shell:update(dt)
   if self.closed then return end
   if self.c.preview.player then self.c.preview.player:update(dt)
-  elseif self.animate then self.stageView:update(dt) end
+  elseif self.animate then if self.tab=="node" then self.storyStage:update(dt) else self.stageView:update(dt) end end
 end
 function Shell:quit()
   if self.closed then return false end
