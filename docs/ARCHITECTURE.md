@@ -1,4 +1,4 @@
-# Core 0.9.2 — arquitetura experimental
+# Core 0.9.3 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -107,6 +107,13 @@ sm:trigger("greet")
 - O palco aplica escala, movimento, z e fade ao rig como aos sprites; preserva instâncias enquanto a expressão não muda e libera recursos ao trocar expressão ou ao terminar a saída do ator. A função de liberação é responsabilidade da fábrica e deve ser segura e não lançar erros. Para malhas, ela deve chamar Skin:release.
 - `Stage:trigger(actorId,event)` encaminha eventos ao State ativo, se houver. Não executa código proveniente de arquivos declarativos não confiáveis; a fábrica é registrada pelo criador. O estado temporal da animação não é persistido no save narrativo.
 - Exemplo procedural de Sofia acenando após vitória no minijogo, sem mudar a API dos sprites. Teste de integração cobre instâncias independentes, transições, liberação e retorno a sprites. Homologação visual em dispositivo físico ainda pendente.
+
+## Capítulos e escopos 0.9.3
+- Nó `chapter`: `next` e `locals` opcionais (mapa escalar; next obrigatório). Entrar no capítulo define seu ID e reinicia os locais.
+- Nó `call`: `target`, `next` (destino do retorno), `locals` opcionais. Cria escopo isolado e empilha capítulo/locais do chamador. Nó `return` restaura o chamador. Limite de 32 chamadas; retorno sem chamada e estouro não alteram estado.
+- `scope="local"` em set, condições e opções (para atribuições); `resultScope="local"` em minigame. O padrão continua global. Não há fallback implícito entre escopos. `story.variables` mantém compatibilidade; `getVariable(name,scope)` lê o escopo indicado.
+- Saves LUAFNOVEL 2 preservam capítulo, locais e frames; leitor aceita formato 1 anterior e o escritor mantém formato 1 quando não há estado de escopo. Dados escalares, limite de 1 MiB e sem execução de código. Restaurar valida os IDs antes de alterar o runtime. Não há migração automática de IDs renomeados.
+- A demonstração reconhece os novos nós de fluxo; testes de narrativa incluem chamadas aninhadas, save/load, condições locais e limites. Persistência interna de gameplay e variáveis por personagem dedicadas ficam para etapas seguintes (personagens podem usar chaves globais convencionais).
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.

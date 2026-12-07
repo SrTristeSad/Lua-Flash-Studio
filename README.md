@@ -2,7 +2,7 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.9.2 experimental
+## Core 0.9.3 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
@@ -23,6 +23,8 @@ Minijogos agora executam em um GameHost independente, com Core e cenas próprios
 Efeitos opcionais: partículas CPU, presets de chuva/neve, shake de câmera, shaders e iluminação radial por light map, além de navegação A* em tiles. O exemplo independente demonstra neve. Sombras são silhuetas fornecidas pelo criador, não um sistema de oclusão por luz.
 
 Rig 2D opcional: hierarquia de ossos rígidos, FK, IK analítico de dois elos, anexos de imagem e malhas com até quatro pesos por vértice, integrados ao Renderer. Timeline esquelética com keyframes, mistura de poses/crossfade e estados declarativos disponíveis; catálogo narrativo aceita atores com rig opcional e fábrica Lua confiável. A demo usa um personagem articulado após a vitória. Sprites continuam suportados sem alterações de API.
+
+A narrativa aceita capítulos, chamadas/retornos de sub-histórias e variáveis locais explícitas. O save LUAFNOVEL 2 preserva capítulo, escopos e pilha de chamadas; histórias sem estado de escopo mantêm o formato 1. A persistência de cenas de gameplay permanece pendente.
 
 ### Executar
 Com LÖVE 11.5 instalado, na raiz do projeto: `love .`

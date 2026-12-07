@@ -95,7 +95,8 @@ end
 local function settle(immediate)
   for i=1,100 do
     local n=story:node()
-    if n.kind=="branch" or n.kind=="set" or (n.kind=="choice" and #story:options()==0 and n.fallback) then story:advance()
+    if n.kind=="branch" or n.kind=="set" or n.kind=="chapter" or n.kind=="call" or n.kind=="return" or (n.kind=="choice" and #story:options()==0 and n.fallback) then
+      if not story:advance() then break end
     elseif n.kind=="minigame" then
       if session:begin() then
         input:reset();audio:stop("voice")
