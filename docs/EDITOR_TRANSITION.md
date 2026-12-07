@@ -17,4 +17,5 @@ Base: core-1.0-rc1, commit 6b3c70ac9886b15ea9b0fd151a596bc75d1ea5cf. O código d
 - Não tornar rede dependência do runtime offline.
 - Não antecipar publicação comercial, licença, suporte móvel certificado ou multiplayer público.
 
-Nenhum código do editor iniciado nesta passagem. A etapa seguinte pode começar pela camada de documento, sem fixar layout ou toolkit visual.
+## Editor 0.1
+Documento, workspace e preview implementados em editor/. Consulte [EDITOR_API.md](EDITOR_API.md). Testes Lua 5.1/5.4 adicionados ao CI; resultado pendente. Próxima etapa: comandos especializados de edição e shell visual, sem fixar design unilateralmente.

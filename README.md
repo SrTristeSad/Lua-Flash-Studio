@@ -60,3 +60,7 @@ Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/n
 [Arquitetura](docs/ARCHITECTURE.md) · [Guia de API](docs/CORE_API.md) · [Checklist](docs/CORE_ROADMAP.md) · [Critérios de liberação](docs/CORE_RELEASE_GATE.md)
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
+
+## Editor 0.1 — fundação
+
+Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Ainda sem interface gráfica; o núcleo validado permanece na branch core-1.0-rc1.

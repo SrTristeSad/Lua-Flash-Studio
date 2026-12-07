@@ -1,0 +1,10 @@
+# Editor 0.1 — documento e preview
+
+Camada independente de toolkit visual, usa o Core 1.0 RC1 sem modificar engine/.
+
+- Document.new(id,title,kind,options) cria história mínima ou cena vazia. fromDefinition e fromBytes validam dados; definition() retorna cópia independente, encode() retorna manifesto canônico LUAFPROJECT 1.
+- edit(label,callback) modifica cópia e valida o candidato antes de commit. Retorna true,changed ou false,error. Um callback pode alterar múltiplas referências em uma transação; não há estado inválido publicado. Callbacks são código confiável e não devem produzir efeitos externos; não há rollback desses efeitos.
+- undo/redo, canUndo/canRedo, history(), isDirty(), revision. Histórico limitado a 64 entradas e 16 MiB por padrão; entradas antigas são descartadas, inclusive uma entrada individual maior que orçamento. Tamanho contabiliza snapshots serializados no histórico, não memória total. Novo edit elimina redo. Savepoint compara bytes, inclusive após undo.
+- Document:save(writer) recebe função confiável que retorna true apenas após escrita bem sucedida. Workspace.new(storage) recebe read(path)/write(path,bytes) já restritos ao root do projeto; create/open/save/close. Arquivo project.lfs fixo; abertura com mudanças não salvas exige discard=true. Sem diálogo, backup automático ou garantia atômica do adaptador nesta fase.
+- Preview.new():start(document,options) instancia Player com snapshot, cache próprio e saves em memória; isStale detecta alteração de revisão; stop encerra player. Encaminhar callbacks ao player retornado. Factories e backends confiáveis ainda podem realizar efeitos externos; não é sandbox de Lua. Não repassa filesystem/services arbitrários nem cache compartilhado; preview não escreve saves reais. Sem alteração automática do preview ao editar.
+- Editor ainda sem interface gráfica, seletor de diretório, autosave, edição especializada ou importação de mídia integrada. O próximo passo é um shell de trabalho que consuma esta API; layout/tecnologia visual ainda não aprovados.
