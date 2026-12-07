@@ -10,3 +10,4 @@ jobs:
       - run: lua5.1 tests/core_test.lua && lua5.4 tests/core_test.lua
       - run: lua5.1 tests/graphics_test.lua && lua5.4 tests/graphics_test.lua
       - run: lua5.1 tests/narrative_test.lua && lua5.4 tests/narrative_test.lua
+      - run: lua5.1 tests/presentation_test.lua && lua5.4 tests/presentation_test.lua

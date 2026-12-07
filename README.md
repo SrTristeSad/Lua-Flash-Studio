@@ -2,18 +2,20 @@
 
 Engine 2D em Lua com foco em visual novels, jogos 2D e animações interativas. Baseada no Lua-Flash original, que permanece independente e intacto.
 
-## Core 0.3 experimental
+## Core 0.4 experimental
 
 Cenas, objetos, componentes, eventos, narrativa declarativa e reprodução lógica de sprites. Dois módulos originais de tween e geometria foram copiados para engine/inherited.
 
-A fundação gráfica inclui matrizes afins hierárquicas, câmera, atlas de sprites, cache de imagens, renderização por camadas e entrada unificada. A demonstração ainda usa a interface narrativa básica; o renderizador está disponível como módulo independente.
+A fundação gráfica inclui matrizes afins hierárquicas, câmera, atlas de sprites, cache de imagens, renderização por camadas e entrada unificada. A demonstração integra o renderizador de sprites ao palco narrativo.
 
 A narrativa agora suporta condições, escolhas filtradas, atribuições, histórico limitado, retorno de minijogos e saves versionados sem execução de código. A demonstração inclui um minijogo de escolha de resultado e slots F5/F9.
 
+O palco narrativo agora suporta personagens, expressões, cenários, posicionamento normalizado, fades e movimentos. A caixa de diálogo inclui revelação UTF-8 e paginação; a demonstração usa arte procedural provisória.
+
 ### Executar
 Com LÖVE 11.5 instalado, na raiz do projeto: `love .`
-A demonstração aceita Enter/Espaço, 1/2 ou clique/toque. F5 salva; F9 carrega fora do minijogo. No minijogo, 1 vence e 2 perde.
-Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` e `lua tests/narrative_test.lua` (Lua 5.1 ou 5.4).
+A demonstração aceita Enter/Espaço, 1/2 ou clique/toque. O primeiro toque conclui a digitação, os seguintes percorrem as páginas e avançam a história. F5 ou botão Salvar salva; F9 ou botão Carregar carrega fora do minijogo. No minijogo, 1 vence e 2 perde.
+Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/narrative_test.lua` e `lua tests/presentation_test.lua` (Lua 5.1 ou 5.4).
 
 [Arquitetura e próximos passos](docs/ARCHITECTURE.md)
 

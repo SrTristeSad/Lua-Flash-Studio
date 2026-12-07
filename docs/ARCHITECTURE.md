@@ -1,4 +1,4 @@
-# Core 0.3 — arquitetura experimental
+# Core 0.4 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -6,7 +6,7 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Registro de cenas e transição entre atualizações.
 - Objetos hierárquicos, componentes, eventos síncronos e atualização ordenada.
 - Narrativa declarativa: fala, escolha, fim, variáveis escalares e snapshot em memória.
-- Reprodução lógica de animações de sprites (sem renderização de atlas nesta etapa).
+- Reprodução de animações de sprites e renderização por atlas.
 - Cópias isoladas dos módulos de tween e geometria de sprites do Lua-Flash original.
 - Demonstração LÖVE com diálogo e escolha.
 
@@ -26,9 +26,17 @@ Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, c
 - Ponte de cenas para minijogos: begin/finish/cancel entre atualizações. Resultado escalar retorna à narrativa; saves durante a sessão ainda não são suportados pela demo.
 - O estado de cenas 2D não é salvo; a persistência é somente narrativa. O grafo é considerado imutável durante execução.
 
+## Apresentação 0.4
+- Palco narrativo dedicado, usando Scene, Renderer e Resources do núcleo. Cada nó pode fornecer uma view completa, sem depender do histórico para restaurar a aparência.
+- Catálogo de personagens/expressões e fundos, sprites estáticos ou atlas animados, coordenadas normalizadas e ordem de profundidade.
+- Transições suaves de posição, tamanho e opacidade. Troca de expressão ou fundo usa fade-in da nova imagem, não crossfade de duas imagens.
+- Diálogo com revelação por codepoint UTF-8, quebra de linha via fonte, páginas e controles de avanço. Não implementa segmentação de grafemas ou texto rico.
+- Demo responsiva com toque e arte procedural provisória; escolhas da demo são duas por tela. O editor visual ainda não existe.
+- Ao redimensionar a janela durante uma fala, a paginação e a revelação daquela fala reiniciam. O save mantém o nó, não a posição da digitação ou a transição em curso.
+
 ## Próximos estágios
-1. Integrar renderização ao jogo de exemplo, importador e controles de jogo; validar LÖVE real.
-2. Narrativa: personagens e expressão visual, transições, variáveis locais, localização, interface responsiva e recuperação de saves.
+1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.
+2. Narrativa: variáveis locais, histórico visual, localização, temas de diálogo e recuperação de saves.
 3. Física Box2D, câmera, tilemaps, partículas, iluminação, áudio e navegação.
 4. Animação por esqueletos, rigging e deformação de malhas; integração com timeline e estados.
 5. Eventos visuais, scripts opcionais com fronteiras de confiança, editor desktop/mobile, exportadores.
