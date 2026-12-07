@@ -10,9 +10,9 @@ O foco é a execução de visual novels e gameplay 2D independente em Lua/LÖVE.
 - [x] Capítulos, chamadas/retornos, variáveis locais/globais, versionamento e compatibilidade de saves narrativos (0.9.3, CI verde 47895524602).
 - [x] Persistência de gameplay opt-in, estado seguro por dados, retomada e integração com história; teste de save/load em jogo independente (0.9.4, CI verde 47896286972).
 - [ ] Manifesto versionado, referências de recursos, importação de mapas, validação de paths e limites; execução de cenas/histórias declarativas (0.9.5, CI verde 47897655697). Catálogo narrativo e views (0.9.6, coberto pelo CI verde 47906529089); player integrado e importação externa de mídia ainda pendentes.
-- [ ] Eventos visuais por dados, ações/condições registradas, API Lua e limites (0.9.6, CI a confirmar); adaptadores opt-in de input/colisões (0.9.7, CI verde 47906529089); integração do player pendente.
-- [ ] Input por ações e remapeamento, teclado, toque, mouse e gamepad (0.9.7, CI verde 47906529089); UI responsiva de runtime independente, pausa de áudio por canal e lifecycle explícito (0.9.8, CI a confirmar).
-- [ ] Melhorias de física, iluminação por luz/oclusão, partículas e navegação; testes e orçamento de desempenho.
+- [ ] Eventos visuais por dados, ações/condições registradas, API Lua e limites (0.9.6, coberto pelo CI verde 47906529089); adaptadores opt-in de input/colisões (0.9.7, CI verde 47906529089); integração do player pendente.
+- [ ] Input por ações e remapeamento, teclado, toque, mouse e gamepad (0.9.7, CI verde 47906529089); UI responsiva de runtime independente, pausa de áudio por canal e lifecycle explícito (0.9.8, CI verde 47914780379).
+- [ ] Melhorias de física, iluminação por luz/oclusão, partículas e navegação (0.9.9, CI a confirmar); benchmark em hardware pendente.
 - [ ] Extensões confiáveis, logging/diagnóstico e depuração; multiplayer opcional isolado do modo offline, teste de protocolo/loopback.
 - [ ] Auditoria de compatibilidade Lua 5.1/5.4 e LÖVE 11.5, testes reais gráficos/físicos, demonstrações integradas, documentação de API, regressões e limites.
 - [ ] Candidato Core 1.0: CI verde no HEAD, nenhum defeito bloqueante conhecido, documentação de execução e relatório de auditoria; homologação em dispositivos físicos explicitamente identificada se indisponível.

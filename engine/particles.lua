@@ -8,7 +8,7 @@ local function n(v,d,lo,hi)
 end
 function P.new(def,random)
   def=def or {}
-  local self=setmetatable({particles={},random=random or math.random,carry=0,emitting=true,
+  local self=setmetatable({particles={},pool={},allocated=0,random=random or math.random,carry=0,emitting=true,
     limit=math.floor(n(def.limit,512,1,8192)),rate=n(def.rate,30,0,8192),
     life=n(def.life,1,.001,120),lifeVariance=n(def.lifeVariance,0,0,120),
     speed=n(def.speed,80,0,10000),angle=n(def.angle,math.pi/2,-100,100),
@@ -24,8 +24,11 @@ function P:burst(count)
   for i=1,math.min(count,self.limit-#self.particles) do
     local a=self.angle+(r()-.5)*self.spread
     local life=math.max(.001,self.life+(r()*2-1)*self.lifeVariance)
-    self.particles[#self.particles+1]={x=self.x+(r()-.5)*self.areaX,y=self.y+(r()-.5)*self.areaY,
-      vx=math.cos(a)*self.speed,vy=math.sin(a)*self.speed,age=0,life=life}
+    local p=table.remove(self.pool)
+    if not p then p={};self.allocated=self.allocated+1 end
+    p.x=self.x+(r()-.5)*self.areaX;p.y=self.y+(r()-.5)*self.areaY
+    p.vx=math.cos(a)*self.speed;p.vy=math.sin(a)*self.speed;p.age=0;p.life=life
+    self.particles[#self.particles+1]=p
   end
 end
 function P:update(dt)
@@ -33,7 +36,7 @@ function P:update(dt)
   local list=self.particles
   for i=#list,1,-1 do
     local p=list[i];p.age=p.age+dt
-    if p.age>=p.life then list[i]=list[#list];list[#list]=nil
+    if p.age>=p.life then list[i]=list[#list];list[#list]=nil;self.pool[#self.pool+1]=p
     else
       p.x=p.x+p.vx*dt+self.gx*dt*dt/2;p.y=p.y+p.vy*dt+self.gy*dt*dt/2
       p.vx=p.vx+self.gx*dt;p.vy=p.vy+self.gy*dt
@@ -44,6 +47,11 @@ function P:update(dt)
     local count=math.floor(total);self.carry=total-count
     self:burst(count)
   end
+end
+function P:stats() return {active=#self.particles,pooled=#self.pool,allocated=self.allocated,limit=self.limit} end
+function P:clear()
+  for _,p in ipairs(self.particles) do self.pool[#self.pool+1]=p end
+  self.particles={};self.carry=0
 end
 function P:draw(g,image)
   g.push("all")

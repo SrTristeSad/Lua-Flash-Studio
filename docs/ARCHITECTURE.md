@@ -1,4 +1,4 @@
-# Core 0.9.8 — arquitetura experimental
+# Core 0.9.9 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -149,6 +149,13 @@ sm:trigger("greet")
 - Host:setPaused(boolean), isPaused(): atualização congelada, desenho e despacho explícito permanecem disponíveis (jogo decide como tratar entradas e menus). Callbacks pause/resume opcionais; demo limpa input ao pausar. Não pausa automaticamente por perda de foco; callbacks existentes preservados.
 - Audio:pause(channel), resume(channel), sem argumento aplica todos os canais; preserva Sources suspensos e permite enfileirar reprodução durante pausa. stopAll limpa estado de pausa. O adaptador precisa de Source:pause(). Não inclui crossfade de música ou suspensão global automática.
 - Testes de geometria, captura, clipping lógico, lifecycle e mixer simulado; smoke gráfico real exercita os widgets. Homologação de layouts e áudio em dispositivos físicos pendente.
+
+## Física e efeitos 0.9.9
+- Light:build(w,h) retorna mapa de luz; draw multiplica sobre cena. Cada luz com shadows (polígonos) ou segments ({ax,ay,bx,by}) usa canvas temporário reutilizado e máscara própria, sem apagar outras luzes. Light.shadowSegment projeta segmentos não degenerados. Coordenadas em tela; até 128 luzes e 128 polígonos/segmentos por luz, 16.777.216 pixels por canvas. Uma passagem extra por luz sombreada; sem penumbra, normal maps, geração automática de oclusores ou MRT. Intensidade/RGB 0..1. Mudança intencional: sombras anteriores agora afetam somente sua luz.
+- Nav.find e Nav.tilemap aceitam options após maxVisits: diagonal=true, sem corte de quinas; cost(x,y) estável entre 1 e 1e6. Custo diagonal sqrt(2), heurística octile/Manhattan. APIs antigas preservadas.
+- Particles recicla registros de partículas, stats() informa active/pooled/allocated/limit; clear() limpa partículas e carry. Limit fixo após criação; pool guarda pico de alocação, sem batching GPU.
+- Physics.new aceita step (1/240..1/15) e maxSteps (1..32), defaults mantidos. Damping linear/angular opcional. queryAABB retorna IDs únicos ordenados de candidatos broad-phase, não teste exato. stats() informa corpos, juntas, subpassos e tempo descartado.
+- Testes de Lua e LÖVE real, incluindo leitura de pixels para isolamento da sombra. Benchmark em hardware e homologação móvel pendentes.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.

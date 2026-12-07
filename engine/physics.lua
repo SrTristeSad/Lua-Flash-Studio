@@ -11,8 +11,10 @@ function Physics.new(scene,backend,options)
   options=options or {}
   local gx=num(options.gravityX,0,-100000,100000)
   local gy=num(options.gravityY,980,-100000,100000)
+  local step=num(options.step,1/60,1/240,1/15)
+  local maxSteps=num(options.maxSteps,8,1,32);assert(maxSteps%1==0)
   local self=setmetatable({scene=scene,p=backend,world=backend.newWorld(gx,gy,true),
-    bodies={},joints={},queue={},acc=0,step=1/60,maxSteps=8,closed=false,updating=false},Physics)
+    bodies={},joints={},queue={},acc=0,step=step,maxSteps=maxSteps,lastSteps=0,droppedTime=0,closed=false,updating=false},Physics)
   self.world:setCallbacks(function(a,b)
     self.queue[#self.queue+1]={kind="collision.begin",a=a:getUserData(),b=b:getUserData()}
   end,function(a,b)
@@ -63,6 +65,8 @@ function Physics:add(id,def)
     body:setAngle(t.rotation)
     body:setFixedRotation(def.fixedRotation==true)
     body:setGravityScale(gravity)
+    if def.linearDamping~=nil then body:setLinearDamping(num(def.linearDamping,0,0,100)) end
+    if def.angularDamping~=nil then body:setAngularDamping(num(def.angularDamping,0,0,100)) end
     body:setBullet(def.bullet==true)
     local f=self.p.newFixture(body,shape,density)
     f:setFriction(friction);f:setRestitution(bounce)
@@ -166,6 +170,27 @@ function Physics:raycast(x1,y1,x2,y2,options)
   end)
   return best
 end
+-- Broad-phase overlap candidates, not exact shape intersections.
+function Physics:queryAABB(x1,y1,x2,y2,options)
+  assert(not self.closed and not self.updating)
+  assert(x1<x2 and y1<y2,"invalid query bounds")
+  for _,v in ipairs({x1,y1,x2,y2}) do num(v,nil,-1e7,1e7) end
+  options=options or {};local seen,ids={},{}
+  self.world:queryBoundingBox(x1,y1,x2,y2,function(f)
+    local id=f:getUserData()
+    if id and self.bodies[id] and not seen[id] and id~=options.ignore and (options.sensors or not f:isSensor()) then
+      seen[id]=true;ids[#ids+1]=id
+    end
+    return true
+  end)
+  table.sort(ids);return ids
+end
+function Physics:stats()
+  local bodies,joints=0,0
+  for _ in pairs(self.bodies) do bodies=bodies+1 end
+  for _ in pairs(self.joints) do joints=joints+1 end
+  return {bodies=bodies,joints=joints,lastSteps=self.lastSteps,droppedTime=self.droppedTime}
+end
 function Physics:update(dt)
   assert(type(dt)=="number" and dt>=0 and dt<math.huge)
   assert(not self.closed and not self.updating)
@@ -178,7 +203,9 @@ function Physics:update(dt)
       if e.body:isActive()~=enabled then e.body:setActive(enabled) end
     end
   end
-  self.acc=math.min(self.acc+dt,self.step*self.maxSteps)
+  local total=self.acc+dt
+  self.acc=math.min(total,self.step*self.maxSteps)
+  self.droppedTime=self.droppedTime+math.max(0,total-self.acc)
   self.updating=true
   local ok,err=pcall(function()
     local steps=0
@@ -189,6 +216,7 @@ function Physics:update(dt)
       self.world:update(self.step)
       self.acc=math.max(0,self.acc-self.step);steps=steps+1
     end
+    self.lastSteps=steps
     for _,e in pairs(self.bodies) do
       local t=e.object.components.transform
       t.x,t.y=e.body:getPosition();t.rotation=e.body:getAngle()

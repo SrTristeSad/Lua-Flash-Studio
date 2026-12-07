@@ -49,7 +49,7 @@ local function resize(w,h)
   layout=Dialogue.layout(w,h,font:getHeight())
 end
 function love.load()
-  love.window.setTitle("Lua-Flash Studio | Core 0.9.8")
+  love.window.setTitle("Lua-Flash Studio | Core 0.9.9")
   engine=Core.new();input=Input.new()
   host=Host.new({physics=love.physics,save=function() return save() end,load=function() return load() end,status=function() return message end});host:register("challenge",Platform.new)
   engine:scene("intro");engine:scene("challenge");engine:load("intro")
