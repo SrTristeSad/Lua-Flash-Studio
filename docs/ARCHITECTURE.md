@@ -1,4 +1,4 @@
-# Core 0.9.9 — arquitetura experimental
+# Core 0.9.10 — arquitetura experimental
 
 Visual novels são a prioridade. O motor Lua/LÖVE compartilha cenas, objetos, componentes e eventos com jogos 2D e animações. O editor não é requisito para executar o motor.
 
@@ -156,6 +156,14 @@ sm:trigger("greet")
 - Particles recicla registros de partículas, stats() informa active/pooled/allocated/limit; clear() limpa partículas e carry. Limit fixo após criação; pool guarda pico de alocação, sem batching GPU.
 - Physics.new aceita step (1/240..1/15) e maxSteps (1..32), defaults mantidos. Damping linear/angular opcional. queryAABB retorna IDs únicos ordenados de candidatos broad-phase, não teste exato. stats() informa corpos, juntas, subpassos e tempo descartado.
 - Testes de Lua e LÖVE real, incluindo leitura de pixels para isolamento da sombra. Benchmark em hardware e homologação móvel pendentes.
+
+## Extensões, diagnóstico e rede opcional 0.9.10
+- Extensions.new(context), install({id,apiVersion=1,requires,install}), get(id), remove(id), close(). Dependências precisam estar instaladas primeiro; install(scope) retorna tabela API. scope.context fornece serviços confiáveis, scope.get(id) só aceita dependências declaradas, scope.defer(fn) registra limpeza em ordem reversa. Falha de instalação executa finalizadores registrados; remoção bloqueada enquanto houver dependentes. Até 128 extensões e 256 finalizadores por extensão. Código Lua confiável, sem sandbox ou carregamento automático de paths do projeto; rollback não desfaz efeitos que o autor não registrou.
+- Diagnostics.new(capacity,clock) mantém ring buffer de 1..4096 registros; log(level,category,message), entries(level), clear(). Retorna cópias; mensagens truncadas a 2048 bytes. Diagnostics.inspect(core) e object(scene,id) retornam contagens e snapshot simples para futuro inspetor. Core.new({diagnostics=logger}) registra erro de update e relança erro original; logger opcional. Sem interface de depuração, breakpoints, persistência de logs ou profiler completo. Evitar segredos nos logs.
+- NetProtocol.encode/decode usa LUAFNET 1 e GameData, máximo 16 KiB por mensagem. Protocol.new(transport), register(kind,validator,handler), send(kind,payload), poll(budget), close(). Um peer por sessão, sequência crescente estrita, validação de schema explícita, até 128 handlers e 128 mensagens por poll (default 32). Pacote inválido, erro do handler ou sequência inesperada encerra sessão. Sem execução de texto como Lua.
+- Transporte deve ser confiável, ordenado, preservar fronteiras de mensagens e aceitar send atomicamente. NetLoopback.pair(capacity) fornece dois endpoints em memória com filas limitadas a 256 mensagens (default 128), backpressure e fechamento. Exemplo examples/network_loopback.lua simula mensagens de movimento e resposta autoritativa em um processo.
+- Não há transporte por socket, servidor online, matchmaking, autenticação, criptografia, sincronização automática de cenas ou anti-cheat. Não expor diretamente a internet; transporte real e política de autoridade são responsabilidades futuras do jogo/host. Nenhuma dependência de rede no Core offline.
+- Testes de ring buffer, snapshots, rollback e dependências, roundtrip, schema, sequência, fila cheia, mensagens malformadas e fechamento em Lua 5.1/5.4.
 
 ## Próximos estágios
 1. Importador de recursos, controles de jogo, testes LÖVE reais e melhorias de UI.

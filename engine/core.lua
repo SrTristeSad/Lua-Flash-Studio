@@ -2,8 +2,9 @@ local Bus = require("engine.events")
 local Scene = require("engine.scene")
 local Core = {}
 Core.__index = Core
-function Core.new()
-  return setmetatable({events=Bus.new(),scenes={},active=nil,pending=nil,updating=false,stack={}},Core)
+function Core.new(options)
+  options=options or {}
+  return setmetatable({events=Bus.new(),scenes={},active=nil,pending=nil,updating=false,stack={},diagnostics=options.diagnostics},Core)
 end
 function Core:scene(id)
   assert(not self.scenes[id],"duplicate scene")
@@ -31,7 +32,11 @@ function Core:update(dt)
   self.updating=true
   local ok,err=pcall(function() if self.active then self.active:update(dt) end end)
   self.updating=false
-  if not ok then self.pending=nil; error(err,0) end
+  if not ok then
+    self.pending=nil
+    if self.diagnostics then pcall(function() self.diagnostics:log("error","core.update",tostring(err)) end) end
+    error(err,0)
+  end
   if self.pending then local id=self.pending; self.pending=nil; self:_switch(id) end
 end
 return Core
