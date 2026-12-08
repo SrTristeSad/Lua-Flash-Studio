@@ -76,7 +76,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.24  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.25  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -634,7 +634,7 @@ function Shell:_assetThumb(d,name,r)
   self.g.setColor(1,1,1,1);self.g.draw(image,r.x+(r.w-iw*scale)/2,r.y+(r.h-ih*scale)/2,0,scale,scale)
 end
 function Shell:_actionPrompt(apply,old)
-  self:_prompt("Action: set / add / emit / enable / transform / play",old and old.op or "set",function(op)
+  self:_prompt("Ação: set / add / emit / enable / transform / play / call_story",old and old.op or "set",function(op)
     local function ask(label,value,fn)self:_prompt(label,value,fn)end
     if op=="set" or op=="add" then
       ask("Variable",old and old.var or "score",function(var)
@@ -642,6 +642,7 @@ function Shell:_actionPrompt(apply,old)
           apply({op=op,var=var,value=Story.scalar(v)})
         end)
       end)
+    elseif op=="call_story" then self:_chooseStoryCall(apply,old)
     elseif op=="emit" then ask("Event",old and old.event or "custom",function(event)apply({op=op,event=event})end)
     elseif op=="enable" or op=="transform" or op=="play" then
       ask("Object ID",old and old.object or "",function(object)
@@ -688,6 +689,7 @@ function Shell:_eventView(r)
       end)
     end
     add("+ Action",function()self:_actionPrompt(function(a)modify(function(q)q.actions[#q.actions+1]=a end)end)end)
+    add("+ Chamar cena narrativa",function()self:_chooseStoryCall(function(a)modify(function(q)q.actions[#q.actions+1]=a end)end)end)
     for i,a in ipairs(rule.actions) do local k=i
       add("Edit action "..i..": "..a.op.." "..(a.var or a.object or a.event or ""),function()
         self:_actionPrompt(function(v)modify(function(q)q.actions[k]=v end)end,a)
@@ -1223,6 +1225,7 @@ function Shell:keypressed(key,ctrl,shift)
   if self.c.preview.player then
     if key=="escape" then
       if self.c.preview.player.historyView then return self.c.preview.player:closeHistory() end
+      if self.c.preview.player:cancelStoryCall() then return true end
       if self.c.preview.player.activity then return self.c.preview.player:cancelActivity() end
       return self.c:stopPreview()
     end

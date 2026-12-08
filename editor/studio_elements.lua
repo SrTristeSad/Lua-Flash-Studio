@@ -43,6 +43,26 @@ function E.install(Shell)
     end
     self:_choose(title,items,"Importe um recurso compatível arrastando o arquivo para a janela.")
   end
+  function Shell:_chooseStoryCall(apply,old)
+    local d=self.c:definition();local items={}
+    for _,id in ipairs(sorted(d.story and d.story.nodes)) do local key=id;local n=d.story.nodes[key]
+      if n.kind=="say" or n.kind=="choice" or n.kind=="end" then
+        items[#items+1]={title=key,sub=n.text or n.kind,fn=function()
+          self:_choose("Retorno da narrativa",{
+            {title="Apenas continuar o jogo",sub="Retorna ao chegar ao final",fn=function()apply({op="call_story",target=key})end},
+            {title="Receber variável",sub="Copia um resultado global para o jogo",fn=function()
+              self:_prompt("Variável da história",old and old.storyVar or "resposta",function(source)
+                self:_prompt("Variável do jogo",old and old.resultVar or "resposta",function(dest)
+                  apply({op="call_story",target=key,storyVar=source,resultVar=dest})
+                end)
+              end)
+            end}
+          })
+        end}
+      end
+    end
+    self:_choose("Chamar cena narrativa",items,"Crie uma cena de diálogo na História.")
+  end
   function Shell:_pickSceneAnimation(id)
     local d=self.c:definition();local n=d.story.nodes[id];local items={}
     for _,name in ipairs(sorted(d.cinematics)) do local key=name;local c=d.cinematics[key]

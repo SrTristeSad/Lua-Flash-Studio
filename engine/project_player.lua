@@ -35,10 +35,12 @@ local function newHost(self)
       local spec=definition
       h:register(id,function(context)
         local child=Player.new(self.project,{graphics=self.g,font=self.font,width=self.width,height=self.height,
-          resources=self.resources,physics=self.physics,entryScene=spec.scene})
+          resources=self.resources,physics=self.physics,entryScene=spec.scene,
+          factories=self.factories,storyCallDepth=self.storyCallDepth})
         local game={player=child}
         function game:update(dt)
           child:update(dt)
+          if child.storyCall or (child.scene.logic and child.scene.logic.storyRequest) then return end
           if spec.cinematic then
             if child.cinematicTime>=child.cinematic.duration then context.finish(true) end
           else
@@ -127,7 +129,9 @@ function Player.new(project,options)
   local self=setmetatable({project=project,g=options.graphics,font=options.font,
     resources=options.resources or Resources.new(options.graphics,options.resourceBudget),ownsResources=options.resources==nil,theme=Theme.new(options.theme or presentation.theme),
     factories=cloneMap(options.factories),services=options.services or {},gameOptions=options.gameOptions or {},physics=options.physics or (options.services or {}).physics,
-    width=dim(options.width or 960),height=dim(options.height or 540),closed=false,events=Bus.new()},Player)
+    width=dim(options.width or 960),height=dim(options.height or 540),closed=false,events=Bus.new(),
+    storyCallDepth=options.storyCallDepth or 0},Player)
+  assert(type(self.storyCallDepth)=="number" and self.storyCallDepth%1==0 and self.storyCallDepth>=0 and self.storyCallDepth<=4,"story call depth limit")
   project:preflight(self.resources)
   local kind,entry
   if options.entryScene then kind="scene";entry=project:scene(options.entryScene)
@@ -177,7 +181,10 @@ function Player.fromBytes(bytes,options) return Player.new(Project.decode(bytes)
 function Player:resize(w,h,font)
   assert(not self.closed)
   self.width=dim(w);self.height=dim(h);self.font=font or self.font
-  if self.kind=="scene" then self.controls:reset();self.actions:reset();if self.hud then self.hud.ui:resize(w,h) end end
+  if self.kind=="scene" then
+    self.controls:reset();self.actions:reset();if self.hud then self.hud.ui:resize(w,h) end
+    if self.storyCall then self.storyCall.player:resize(w,h,font) end
+  end
   if self.kind=="story" then
     self.camera=Camera.new(w,h);self.stage:resize(w,h)
     self.layout=Dialogue.layout(w,h,self.font:getHeight())
@@ -303,15 +310,63 @@ function Player:choose(index)
   if self.story:choose(index) then self:_settle(false);return true end
   return false
 end
+-- A called narrative owns an isolated story session. The suspended scene is not rebuilt.
+function Player:_openStoryCall(request)
+  assert(self.kind=="scene" and self.scene.logic and not self.storyCall,"story call unavailable")
+  if self.storyCallDepth>=4 then
+    self.scene.logic:emit("story.failed");return false,"story call depth limit"
+  end
+  local ok,child=pcall(Player.new,self.project,{
+    graphics=self.g,font=self.font,width=self.width,height=self.height,resources=self.resources,
+    physics=self.physics,factories=self.factories,storyStart=request.target,skipMenu=true,
+    storyCallDepth=self.storyCallDepth+1
+  })
+  if not ok then
+    self.scene.logic:emit("story.failed");return false,tostring(child)
+  end
+  self.storyCall={player=child,request=request}
+  self.controls:reset();self.actions:reset();if self.hud then self.hud.ui:reset() end
+  self.events:emit("story.called",request.target)
+  return true
+end
+function Player:_finishStoryCall(cancelled)
+  local run=self.storyCall;if not run then return false end
+  local child=run.player;local value
+  if not cancelled and run.request.storyVar then value=child.story:getVariable(run.request.storyVar) end
+  self.storyCall=nil;child:close()
+  if value~=nil then self.scene.logic:setResult(run.request.resultVar,value) end
+  self.scene.logic:emit(cancelled and "story.cancelled" or "story.returned")
+  self.events:emit(cancelled and "story.cancelled" or "story.returned",run.request.target,value)
+  return true
+end
+function Player:cancelStoryCall()
+  if self.kind=="scene" then return self:_finishStoryCall(true) end
+  -- Escape can reach a suspended game even when the outer player is a VN.
+  if self.host and self.host.active then
+    local game=self.host.active.game
+    if game and game.player and game.player.cancelStoryCall then return game.player:cancelStoryCall() end
+  end
+  return false
+end
 function Player:update(dt)
   assert(not self.closed and type(dt)=="number" and dt>=0 and dt<math.huge)
   if self.kind=="scene" then
+    if self.storyCall then
+      local child=self.storyCall.player;child:update(dt)
+      if not child.host.active and child.story:node().kind=="end" then self:_finishStoryCall(false) end
+      return
+    end
+    local request=self.scene.logic and self.scene.logic:takeStoryRequest()
+    if request then self:_openStoryCall(request);return end
     if self.cinematic then
       local delta=math.min(dt,self.cinematic.duration-self.cinematicTime)
       self.cinematicTime=self.cinematicTime+delta
       self.scene:update(delta);Cinematic.apply(self.scene,Cinematic.sample(self.cinematic,self.cinematicTime))
     else self.scene:update(dt) end
-    if self.hud then self.hud:sync() end;return
+    if self.hud then self.hud:sync() end
+    request=self.scene.logic and self.scene.logic:takeStoryRequest()
+    if request then self:_openStoryCall(request) end
+    return
   end
   if self.historyView or self.mainMenu then return end
   if self.host.active then
@@ -394,6 +449,7 @@ function Player:_drawMenu()
 end
 function Player:draw()
   assert(not self.closed)
+  if self.storyCall then return self.storyCall.player:draw() end
   local g,w,h=self.g,self.width,self.height
   g.push("all")
   local ok,err=pcall(function()
@@ -447,6 +503,10 @@ end
 function Player:dispatch(event,...)
   assert(not self.closed)
   local a,b,c,d,e=...
+  if self.storyCall then
+    if event=="keypressed" and a=="escape" then return self:_finishStoryCall(true) end
+    return self.storyCall.player:dispatch(event,...)
+  end
   if self.mainMenu then
     local buttons=self:_menuButtons()
     if (event=="keypressed" and a=="return") or (event=="pointer" and c=="down" and Region.hit(buttons.start,d,e)) then return self:startStory() end
@@ -619,6 +679,7 @@ function Player:close()
     local ok,err=pcall(fn,obj,...)
     if not ok and first==nil then first=tostring(err) end
   end
+  if self.storyCall then attempt(self.storyCall.player.close,self.storyCall.player);self.storyCall=nil end
   if self.audio then attempt(self.audio.stopAll,self.audio) end
   if self.bridge then attempt(self.bridge.close,self.bridge) end
   if self.host then attempt(self.host.close,self.host) end

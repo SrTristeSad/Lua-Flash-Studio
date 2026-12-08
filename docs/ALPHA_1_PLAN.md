@@ -28,3 +28,5 @@ Goal: a creator can author a visual novel and call reusable 2D scenes and cinema
 - 0.23: first transform timeline (step 3): bounded per-node keys, linear/step sampling, duration and time, dock with property rows, key insertion/removal, standalone playback and preview. Sprite clip timing, audio/camera/opacity tracks, nested cinematic playback and VN calls remain pending. CI 47963817141 passed.
 
 - 0.24: step 4 sequential and optional cinematic calls using independent scene host; automatic completion at duration without writing story variables. Existing gameplay calls remain supported. No arbitrary node embedding in VN or nested cinematic timelines yet; game-to-story call/return remains step 5. CI pending.
+
+- 0.25: step 5 initial game-to-narrative call/return via call_story action, isolated story session, suspended game state, optional scalar result mapping, cancellation, depth guard and returned/cancelled/failed events. No audio backend for called story yet, no checkpoint for suspended game, no arbitrary VN node embedding. CI pending; 0.24 CI 47964154309 passed.

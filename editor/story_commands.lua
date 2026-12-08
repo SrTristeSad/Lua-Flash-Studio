@@ -52,6 +52,9 @@ function S.renameNode(doc,old,new)
     s.nodes[new]=n;s.nodes[old]=nil
     if s.start==old then s.start=new end
     for _,v in pairs(s.nodes) do links(v,function(t,k)if t[k]==old then t[k]=new end end) end
+    for _,scene in pairs(d.scenes) do for _,rule in ipairs(scene.logic and scene.logic.rules or {}) do
+      for _,a in ipairs(rule.actions) do if a.op=="call_story" and a.target==old then a.target=new end end
+    end end
   end)
 end
 function S.removeNode(doc,name)

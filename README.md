@@ -120,3 +120,6 @@ Cenas de animação têm timeline de transformações por nó (x, y, rotação e
 
 ## Editor 0.24 — integração cinematográfica
 No editor de cena narrativa, + Elemento > Animação lista cenas cinematográficas e sprites. Cenas cinematográficas podem executar na sequência da fala (ou antes do final) e retornar automaticamente, ou abrir como atividade opcional com botão/hotspot. Reutilização por referência, sem variáveis artificiais de resultado. Não é necessário renderizar vídeo. Salvamento durante cinematográfica em andamento não é suportado, assim como jogos declarativos sem checkpoint. Não há ainda chamada arbitrária de cena narrativa de dentro de jogo 2D, nem animação de instâncias aninhadas. Branch RC1 preservada.
+
+## Editor 0.25 — jogo chama narrativa
+Em Eventos, crie uma regra e use + Chamar cena narrativa. Escolha diálogo/escolha/final e, opcionalmente, mapeie uma variável global da narrativa para uma do jogo. A sessão narrativa é isolada, o jogo fica suspenso e retorna ao chegar ao final. Esc cancela a chamada (sem resultado); eventos story.returned, story.cancelled e story.failed permitem reagir. Use eventos pontuais, não update incondicional, para evitar repetir chamadas. Limite de quatro níveis de chamadas; não há persistência do jogo suspenso, áudio da narrativa chamada ou incorporação arbitrária de nós. Branch RC1 intacta.

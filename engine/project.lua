@@ -268,7 +268,17 @@ function Project.new(definition)
       end
     end
   end
-  for name in pairs(dict(d.scenes,128)) do self:scene(name) end
+  for name,s in pairs(dict(d.scenes,128)) do
+    self:scene(name)
+    for _,rule in ipairs(s.logic and s.logic.rules or {}) do
+      for _,action in ipairs(rule.actions) do
+        if action.op=="call_story" then
+          local n=assert(d.story and d.story.nodes[id(action.target)],"unknown story call target")
+          assert(n.kind=="say" or n.kind=="choice" or n.kind=="end","story call target must be a visible node")
+        end
+      end
+    end
+  end
   for name in pairs(dict(d.maps,64)) do self:map(name) end
   if d.story then self:story() end
   fields(d.entry,{kind=true,id=true})

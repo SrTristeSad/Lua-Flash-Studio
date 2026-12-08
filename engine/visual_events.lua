@@ -79,6 +79,21 @@ end,function(self,a)
   local animation=assert(object(self,a.object).components.animation,"missing sprite animation")
   animation:play(a.clip)
 end)
+-- Requests are consumed by Player after the logic flush, never reentrantly.
+register("call_story",function(_,a)
+  fields(a,{op=true,target=true,storyVar=true,resultVar=true})
+  name(a.target)
+  assert((a.storyVar==nil)==(a.resultVar==nil),"story result mapping requires both variables")
+  if a.storyVar then name(a.storyVar);name(a.resultVar) end
+end,function(self,a)
+  if not self.storyRequest then self.storyRequest={target=a.target,storyVar=a.storyVar,resultVar=a.resultVar} end
+end)
+function Logic:takeStoryRequest()
+  local request=self.storyRequest;self.storyRequest=nil;return request
+end
+function Logic:setResult(key,value)
+  name(key);assert(scalar(value),"invalid story result");assign(self,key,value)
+end
 function Logic.new(scene,definition,extensions)
   local d=Data.decode(Data.encode(definition))
   fields(d,{variables=true,rules=true})
@@ -139,6 +154,6 @@ function Logic:flush()
     end
   end)
   self.running=false
-  if not ok then self.queue={};error(err,0) end
+  if not ok then self.queue={};self.storyRequest=nil;error(err,0) end
 end
 return Logic
