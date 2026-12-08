@@ -129,3 +129,6 @@ Eventos por listas: gatilhos, ações, nós, variáveis, tipos de valores e cond
 
 ## Editor 0.27 — estabilidade do salvamento
 O editor verifica os bytes gravados no manifesto e no backup antes de considerar um salvamento bem-sucedido. Uma nova tentativa após gravação incompleta não substitui o backup por um manifesto inválido. Se houver falha, o documento permanece com alterações não salvas. Recuperação manual: com o editor fechado, preserve uma cópia dos arquivos e, se necessário, restaure um `project.lfs.bak` válido como `project.lfs` na pasta do projeto. A gravação continua não atômica e não oferece proteção entre processos. Testes de regressão adicionados; CI e validação manual no Windows pendentes.
+
+## Editor 0.28 — regressão integrada
+Adicionado `lua tests/editor_alpha_flow_test.lua` (Lua 5.1/5.4 no CI). Exercita criação via comandos do editor, gravação/reabertura, undo/redo, rejeição de links inválidos, cinematográfica com duas propriedades, cena 2D reutilizando composição, caminhos de vitória/derrota e pular jogo, save/load e isolamento do preview. O teste não substitui o fluxo manual da interface no Windows nem a amostra distribuível da Alpha. CI 0.27 aprovado; CI 0.28 pendente.
