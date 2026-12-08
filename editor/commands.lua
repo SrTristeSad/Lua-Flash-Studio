@@ -285,6 +285,39 @@ function C.setSceneInstance(doc,sceneId,name,source)
     scene(d,source);o.instance=source
   end)
 end
+local function logic(s)
+  s.logic=s.logic or {variables={},rules={}}
+  s.logic.variables=s.logic.variables or {};s.logic.rules=s.logic.rules or {}
+  return s.logic
+end
+function C.setLogicVariable(doc,sceneId,key,value)
+  return doc:edit("Logic variable",function(d)logic(scene(d,sceneId)).variables[key]=value end)
+end
+function C.setLogicRule(doc,sceneId,index,rule)
+  return doc:edit("Logic rule",function(d)
+    local s=scene(d,sceneId);local rules=logic(s).rules
+    assert(type(index)=="number" and index%1==0 and index>=1 and index<=#rules+1,"invalid rule index")
+    for _,a in ipairs(rule.actions or {}) do
+      if a.op=="transform" then assert(not (s.config and s.config.bodies and s.config.bodies[a.object]),"physics owns this transform") end
+    end
+    rules[index]=copy(rule)
+  end)
+end
+function C.removeLogicRule(doc,sceneId,index)
+  return doc:edit("Remove logic rule",function(d)
+    local rules=logic(scene(d,sceneId)).rules
+    assert(type(index)=="number" and index%1==0 and rules[index],"unknown rule")
+    table.remove(rules,index)
+  end)
+end
+function C.addKeyBinding(doc,sceneId,action,key)
+  return doc:edit("Keyboard binding",function(d)
+    local s=scene(d,sceneId);s.config=s.config or {};s.config.bindings=s.config.bindings or {}
+    local b=s.config.bindings[action] or {}
+    for _,v in ipairs(b) do if v.kind=="key" and v.code==key then return end end
+    b[#b+1]={kind="key",code=key};s.config.bindings[action]=b
+  end)
+end
 for k,v in pairs(require("editor.story_commands")) do
   if k~="storyLinks" and k~="scalar" and k~="formatScalar" then assert(not C[k]);C[k]=v end
 end

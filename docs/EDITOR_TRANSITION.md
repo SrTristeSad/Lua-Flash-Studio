@@ -48,3 +48,6 @@ Ferramentas 2D: durante arraste, transformações temporárias são renderizadas
 
 ## Editor 0.10 — rotas e timeline de sprites
 Grafo automático em camadas, nós desconectados, ciclos, navegação por seleção, pan com botão do meio, reconexão de destinos sem perder condições/opções. Timeline na aba Anim com preview do atlas, seleção de frame, reprodução, FPS, loop, inserção/substituição/remoção e reordenação. Sem layout livre persistente, edição de keyframes de transformação ou rigging visual. CI 0.9 aprovado 47947844200; CI 0.10 pendente. Próxima prioridade: edição de texto, biblioteca visual e teste de projeto completo; em 2D, eventos e atividades opcionais.
+
+## Editor 0.11 — autoria e eventos
+VN primeiro na barra, miniaturas no seletor de imagens, edição de diálogo em painel sobre palco e cursor UTF-8, teclas de navegação, seleção total e clipboard no launcher. Scene > Inspector > Events / logic: regras por evento, variáveis, condições, ações set/add/emit/enable/transform/play e bindings de teclado, validados pelo manifesto. Alterações transacionais; não é programação visual por blocos, não inclui edição de colisões ou subcenas ativas. CI 0.10 aprovado 47948310967; CI 0.11 pendente.
