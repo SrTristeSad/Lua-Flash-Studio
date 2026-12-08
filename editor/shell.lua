@@ -44,7 +44,7 @@ function Shell:_prompt(label,value,apply,multiline)
   self.modal=Buffer.new(tostring(value or ""),multiline and 65536 or 256)
   self.modal.label=label;self.modal.apply=apply;self.modal.multiline=multiline==true
 end
-function Shell:_setTab(tab) self.elementPicker=nil;self.screen="editor";self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
+function Shell:_setTab(tab) self.dialogueForm=nil;self.elementPicker=nil;self.screen="editor";self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
     if self.c:create(id,id,kind) then self:goHome() end
@@ -76,7 +76,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.18  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.19  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -915,7 +915,9 @@ function Shell:_storyView(r)
   self.g.setColor(theme.panel);self.g.rectangle("fill",panel.x,panel.y,panel.w,panel.h,radius,radius)
   self.g.setScissor(panel.x,panel.y,panel.w,panel.h)
   self.g.setColor(theme.speaker);self.g.print(n.speaker or id,panel.x+6,panel.y+3)
+  local f=self.dialogueForm
   local body=n.kind=="say" and n.text or n.kind=="choice" and table.concat((function()local t={};for _,o in ipairs(n.options) do t[#t+1]=o.text end;return t end)()," / ") or "End"
+  if f and f.node==id and not f.append then body=f.body.value end
   self.g.setColor(theme.text);self.g.printf(body,panel.x+6,panel.y+18,math.max(1,panel.w-12))
   self.g.setScissor()
   if self.storyDrag then
@@ -927,15 +929,7 @@ function Shell:_storyView(r)
   local function pick(mode)self.storyPicker={id=id,doc=self.c:document(),mode=mode,offset=0};self.storyDrag=nil end
   self:_button(rect(inner.x+4,y,b,25),"Cenário",function()pick("background")end)
   self:_button(rect(inner.x+8+b,y,b,25),"+ Personagem",function()pick("character")end)
-  self:_button(rect(inner.x+12+2*b,y,b,25),"Editar diálogo",function()
-    if n.kind=="say" then
-      local doc=self.c:document();local revision=doc.revision
-      self:_prompt("Dialogue | Ctrl+Enter applies",n.text,function(t)
-        assert(self.c:document()==doc and doc.revision==revision,"dialogue changed while editing")
-        self.c:command("patchNode",id,{text=t})
-      end,true);self.modal.inline=true
-    else self.c.status="Select a dialogue to edit text" end
-  end)
+  self:_button(rect(inner.x+12+2*b,y,b,25),n.kind=="end" and "Nova fala" or "Editar diálogo",function()self:_dialogueForm(id,false)end)
   y=y+29
   self:_button(rect(inner.x+4,y,b,25),"+ Elemento",function()self:_sceneElements(id,n)end,true)
   self:_button(rect(inner.x+8+b,y,b,25),"+ Escolhas",function()self:_addSceneChoices(id,n)end)
@@ -1125,6 +1119,7 @@ function Shell:draw()
     if not self.c:document() then self.screen="projects" end
     if self.elementPicker then self:_chooseView(stage)
     elseif self.screen=="home" or self.screen=="projects" then self:_studioHome(stage)
+    elseif self.tab=="asset" then self:_libraryView(stage)
     elseif (self.tab=="node" or self.tab=="animation") and not self.advanced then
       self.inspectorRect=nil;self.browser=nil;self:_viewport(stage)
     else
@@ -1136,6 +1131,7 @@ function Shell:draw()
     if not self.elementPicker then self:_studioFooter() end
     self:_fill(rect(0,h-24,w,24),"bar")
     self:_text(self.c.status,8,h-21,"muted")
+    if self.dialogueForm and not self.modal then self:_dialogueOverlay(stage) end
     if self.modal then
       self.hits={}
       local tall=self.modal.multiline
@@ -1162,19 +1158,33 @@ function Shell:draw()
   g.pop();if not ok then error(err,0) end
 end
 function Shell:importFile(filename,bytes)
-  if self.closed or self.modal or self.c.preview.player or not self.c:document() then return false end
+  if self.closed or self.modal or self.dialogueForm or self.c.preview.player or not self.c:document() then return false end
   local ext=filename:match("%.([A-Za-z0-9]+)$")
   if not ext or not self.options.mediaAdapter then self.c.status="Unsupported import";return false end
   local name=filename:match("[^/\\\\]+$") or filename
   name=name:gsub("%.[^.]+$",""):gsub("[^A-Za-z0-9_%-]","_"):sub(1,64)
-  self:_prompt("Asset ID",name,function(id)
+  local target=self.storyPicker
+  local doc=self.c:document();local revision=doc.revision
+  local base=name~="" and name or "recurso";name=base;local i=2
+  while self.c:definition().assets[name] do name=base:sub(1,56).."_"..i;i=i+1 end
+  self:_prompt("Nome do recurso",name,function(id)
     local function finish(options)
+      if self.c:document()~=doc or doc.revision~=revision then self.c.status="O projeto mudou.";return end
       local adapter=self.options.mediaAdapter(self.c.workspace.storage)
-      if self.c:importAsset(id,ext,bytes,adapter,options) then self:_setTab("asset");self.c:select("asset",id) end
+      if self.c:importAsset(id,ext,bytes,adapter,options) then
+        local a=self.c:definition().assets[id]
+        if target and target.doc==doc and self.tab=="node" and (a.kind=="image" or a.kind=="atlas") then
+          local ok
+          if target.mode=="expression" then ok=self.c:command("addCatalogExpression",target.id,target.character,target.expression,id)
+          else ok=self.c:command(target.mode=="background" and "useBackgroundAsset" or "useCharacterAsset",target.id,id) end
+          if ok then self.storyPicker=nil;if target.mode=="expression" then self.storyMode="cast" end end
+        else self:_setTab("asset");self.c:select("asset",id);self.libraryFilter="all";self.libraryOffset=0 end
+      end
     end
     local kind=ext:lower()
     if kind=="png" or kind=="jpg" or kind=="jpeg" then
-      self:_prompt("Atlas frame W x H (empty = image)","",function(value)
+      if target then finish();return end
+      self:_prompt("Tamanho do quadro do atlas (vazio = imagem)","",function(value)
         if value=="" then finish();return end
         local fw,fh=value:match("^(%d+)%s*[xX]%s*(%d+)$")
         if not fw then self.c.status="Use WIDTH x HEIGHT";return end
@@ -1193,6 +1203,7 @@ end
 function Shell:textinput(text)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("textinput",text) end
+  if self.dialogueForm and not self.modal then return self:_dialogueInput(text) end
   if self.modal then
     if not self.modal.multiline then text=text:gsub("[\\r\\n]"," ") end
     local ok,err=pcall(Buffer.insert,self.modal,text);if not ok then self.c.status=tostring(err) end
@@ -1219,6 +1230,7 @@ function Shell:keypressed(key,ctrl,shift)
     end
     return
   end
+  if self.dialogueForm then return self:_dialogueKey(key,ctrl) end
   if self.elementPicker then if key=="escape" then self.elementPicker=nil end;return end
   if ctrl and key=="s" then return self.c:save()
   elseif ctrl and key=="z" then return self.c:history(shift==true)
@@ -1234,7 +1246,7 @@ end
 function Shell:pointer(phase,x,y,button)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("pointer","mouse",button,phase,x,y,self.width,self.height) end
-  if self.elementPicker or self.screen=="home" or self.screen=="projects" then
+  if self.dialogueForm or self.elementPicker or self.screen=="home" or self.screen=="projects" or self.tab=="asset" then
     if phase=="down" and button==1 then for i=#self.hits,1,-1 do local hit=self.hits[i];if inside(hit.r,x,y) then hit.fn();return end end end
     return
   end
@@ -1333,7 +1345,8 @@ end
 function Shell:wheel(y,x,mouseY)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
-  if self.modal or self.drag or self.pan or self.mapStroke or self.mapPan then return end
+  if self.modal or self.dialogueForm or self.drag or self.pan or self.mapStroke or self.mapPan then return end
+  if self.tab=="asset" and not self.elementPicker then self.libraryOffset=math.max(0,(self.libraryOffset or 0)-math.floor(y));return end
   if self.elementPicker then self.elementPicker.offset=math.max(0,self.elementPicker.offset-math.floor(y*3));return end
   if self.screen=="home" or self.screen=="projects" then self.homeOffset=math.max(0,(self.homeOffset or 0)-math.floor(y*3));return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
@@ -1363,6 +1376,7 @@ end
 function Shell:quit()
   if self.closed then return false end
   local d=self.c:document()
+  if self.dialogueForm then self.c.status="Aplique ou cancele a fala antes de sair.";return true end
   if d and d:isDirty() then
     self.c.status="Unsaved changes. Save first, or confirm discard."
     self:_prompt("Type DISCARD to quit without saving","",function(text)
@@ -1375,4 +1389,5 @@ function Shell:quit()
 end
 require("editor.studio_navigation").install(Shell)
 require("editor.studio_elements").install(Shell)
+require("editor.studio_library").install(Shell)
 return Shell

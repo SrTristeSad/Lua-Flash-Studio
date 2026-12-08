@@ -102,3 +102,6 @@ No Windows, execute Editor.bat (LÖVE 11.5 instalado). A tela História agrupa c
 
 ## Editor 0.18 — elementos contextuais
 Na cena, + Elemento abre lista de cenário, personagem, diálogo, escolhas, animação de sprites, jogo 2D, áudio e conexões. Seletores por listas substituem IDs para animação/atlas e jogos. Animações de sprites podem ser aplicadas a personagem existente ou fundo sem alterar outras cenas. Escolhas após diálogo preservam primeira rota; segunda cria final. Estúdio de sprites tem palco maior e propriedades opcionais. Sem alteração no núcleo; timeline cinematográfica geral ainda não implementada.
+
+## Editor 0.19 — diálogo e biblioteca
+Edite personagem e fala em um formulário único (Tab alterna campo, Ctrl+Enter aplica, Esc cancela), sem modificar o documento até confirmar. Recursos em grade com filtros e miniaturas, renomear/remover protegido. Ao arrastar imagem enquanto escolhe cenário, personagem ou expressão, importa e aplica na cena. Atlas permanece disponível pela biblioteca. Núcleo preservado; edição cinematográfica ainda pendente.

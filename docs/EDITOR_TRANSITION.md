@@ -72,3 +72,6 @@ Tela Projetos, História central com seções e criação na barra inferior, edi
 
 ## Editor 0.18 — criação contextual
 Seletores reutilizáveis de recurso/anim/clip/alvo/jogo/modo, menu + Elemento na cena, transações atômicas de animação no catálogo e escolha depois da fala. Editor de sprites focado, propriedades opcionais. Jogo 2D ainda exige evento de conclusão; não suporta chamar cena diretamente do jogo nem timeline cinematográfica. CI 0.17 aprovado 47960348401; 0.18 pendente.
+
+## Editor 0.19
+Formulário de fala com dois campos e commit único, biblioteca visual filtrável, importação contextual de imagem estática para palco; importação e aplicação são transações separadas. Teste gráfico LÖVE cobre editar/cancelar, biblioteca e navegação. CI 0.18 aprovado 47961081555; 0.19 pendente. Não altera runtime, formato ou timeline.

@@ -108,11 +108,7 @@ function E.install(Shell)
       {title="Personagem",sub="Adicionar uma imagem ou expressão",fn=function()self.storyMode="cast";self.castOffset=0 end},
       {title="Diálogo",sub="Adicionar fala na sequência",fn=function()
         if n.kind=="choice" then self.c.status="Escolha o destino da rota primeiro.";return end
-        self:_prompt("Personagem que fala",n.speaker or "",function(speaker)
-          self:_prompt("Escreva o diálogo","",function(text)
-            if self.c:command("appendDialogue",id,speaker,text) and n.kind=="say" then self.c:select("node",self.c:definition().story.nodes[id].next) end
-          end,true)
-        end)
+        self:_dialogueForm(id,true)
       end},
       {title="Escolhas",sub="Criar duas rotas ou editar opções",fn=function()self:_addSceneChoices(id,n)end},
       {title="Animação",sub="Usar animação de sprites já criada",fn=function()self:_pickSceneAnimation(id)end},
