@@ -25,8 +25,30 @@ local function cloneMap(t)
 end
 local function newHost(self)
   local h=Host.new(self.services)
-  for id in pairs(self.project.manifest.games) do
-    h:register(id,assert(self.factories[id],"missing trusted game factory: "..id))
+  for id,definition in pairs(self.project.manifest.games) do
+    if definition==true then
+      h:register(id,assert(self.factories[id],"missing trusted game factory: "..id))
+    else
+      local spec=definition
+      h:register(id,function(context)
+        local child=Player.new(self.project,{graphics=self.g,font=self.font,width=self.width,height=self.height,
+          resources=self.resources,physics=self.physics,entryScene=spec.scene})
+        local game={player=child}
+        function game:update(dt)
+          child:update(dt)
+          local value=child.scene.logic.variables[spec.result]
+          if value~=nil then context.finish(value) end
+        end
+        function game:draw() child:draw() end
+        function game:resize(w,h) child:resize(w,h) end
+        function game:close() child:close() end
+        for _,event in ipairs({"keypressed","keyreleased","gamepadpressed","gamepadreleased","gamepadaxis","joystickremoved","focus","pointer","textinput","wheelmoved"}) do
+          local name=event;game[name]=function(_,...)return child:dispatch(name,...) end
+        end
+        -- No implicit checkpoint for declarative scenes.
+        return game
+      end)
+    end
   end
   return h
 end
@@ -97,10 +119,12 @@ function Player.new(project,options)
   local presentation=project:presentation()
   local self=setmetatable({project=project,g=options.graphics,font=options.font,
     resources=options.resources or Resources.new(options.graphics,options.resourceBudget),ownsResources=options.resources==nil,theme=Theme.new(options.theme or presentation.theme),
-    factories=cloneMap(options.factories),services=options.services or {},gameOptions=options.gameOptions or {},
+    factories=cloneMap(options.factories),services=options.services or {},gameOptions=options.gameOptions or {},physics=options.physics or (options.services or {}).physics,
     width=dim(options.width or 960),height=dim(options.height or 540),closed=false},Player)
   project:preflight(self.resources)
-  local kind,entry=project:openEntry();self.kind=kind
+  local kind,entry
+  if options.entryScene then kind="scene";entry=project:scene(options.entryScene) else kind,entry=project:openEntry() end
+  self.kind=kind
   if kind=="story" then
     if presentation.translations then self.locale=Locale.new(presentation.translations,options.language or presentation.language,presentation.fallback) end
     local backend=options.audio or self.services.audio
@@ -123,7 +147,7 @@ function Player.new(project,options)
     self.actions=Actions.new(cfg.bindings or {})
     self.controls=Controls.new(cfg.controls or {})
     if cfg.ui then self.hud=HUD.new(entry,cfg.ui);self.hud.ui:resize(self.width,self.height) end
-    Config.attachPhysics(project,entry,cfg,options.physics or self.services.physics)
+    Config.attachPhysics(project,entry,cfg,self.physics)
     if self.scene.logic then
       self.bridge=Bridge.new(self.scene.logic,self.actions,cfg.collisions)
       self.scene.logic:emit("start")

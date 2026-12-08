@@ -190,7 +190,7 @@ function Project:story()
   for _,n in pairs(d.nodes) do
     assert(type(n)=="table","invalid node")
     if n.view then validateView(n.view,catalog) end
-    if n.kind=="minigame" then assert(self.manifest.games[n.scene]==true,"undeclared game") end
+    if n.kind=="minigame" then assert(self.manifest.games[n.scene],"undeclared game") end
     if n.kind=="choice" then array(n.options,128) end
     Presentation.validateAudio(self,n)
   end
@@ -222,7 +222,14 @@ function Project.new(definition)
   end
   Presentation.settings(d.presentation)
   self:catalog()
-  for _,v in pairs(dict(d.games,128)) do assert(v==true,"game declarations must be true") end
+  for _,v in pairs(dict(d.games,128)) do
+    if v~=true then
+      fields(v,{scene=true,result=true})
+      assert(d.scenes[id(v.scene)],"unknown game scene")
+      assert(type(v.result)=="string" and #v.result<=96 and v.result:match("^[A-Za-z0-9_.:%-]+$"),"invalid game result variable")
+      assert(d.scenes[v.scene].logic,"scene game requires logic")
+    end
+  end
   for name in pairs(dict(d.scenes,128)) do self:scene(name) end
   for name in pairs(dict(d.maps,64)) do self:map(name) end
   if d.story then self:story() end

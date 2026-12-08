@@ -11,6 +11,7 @@ local Timeline=require("editor.sprite_timeline")
 local Resources=require("engine.resources")
 local Buffer=require("editor.text_buffer")
 local Data=require("engine.game_data")
+local Theme=require("engine.novel_theme")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
@@ -68,7 +69,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.12  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.13  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -356,11 +357,22 @@ function Shell:_storyInspector(button,id,n,d)
     end)
   elseif n.kind=="call" then target("Call target","target")
   elseif n.kind=="minigame" then
-    field("Game factory ID",n.scene,function(v)patch({scene=v})end)
+    local game=d.games[n.scene]
+    if type(game)=="table" then button("2D scene: "..game.scene,function()self.c:select("scene",game.scene);self:_setTab("scene")end)
+    else field("Game factory ID",n.scene,function(v)patch({scene=v})end) end
     field("Result variable",n.resultVar,function(v)patch({resultVar=v})end)
   end
   if n.next then target("Next","next") end
+  if n.kind=="say" or n.kind=="end" then
+    button("+ 2D minigame",function()
+      self:_prompt("2D scene ID","",function(scene)
+        self:_prompt("Result variable (set by scene events)","won",function(result)self.c:command("insertSceneGame",id,scene,result)end)
+      end)
+    end)
+  end
+  button("Novel theme",function()self.storyMode="theme";self.storyPicker=nil;self.themeOffset=0 end)
   if n.kind=="say" or n.kind=="choice" or n.kind=="end" then
+    field("Transition seconds",n.view and n.view.duration or .25,function(v)self.c:command("setTransition",id,assert(tonumber(v)))end)
     field("Background ID",n.view and n.view.background or "",function(v)self.c:command("setNodeBackground",id,v~="" and v or nil)end)
     button("+ Catalog background",function()
       self:_prompt("Background ID","room",function(name)
@@ -758,6 +770,36 @@ function Shell:_castView(r,d,id,n)
   self:_button(rect(r.x+4,r.y+r.h-28,w,25),"Prev",function()self.castOffset=math.max(0,self.castOffset-count)end)
   self:_button(rect(r.x+8+w,r.y+r.h-28,w,25),"Next",function()self.castOffset=math.min(math.max(0,#items-count),self.castOffset+count)end)
 end
+function Shell:_themeView(r,d)
+  local t=Theme.new(d.presentation and d.presentation.theme)
+  self.storyStage:clear();self.storyDrag=nil
+  self:_text("NOVEL THEME",r.x+8,r.y+6,"accent")
+  local g=self.g;local sample=rect(r.x+8,r.y+29,r.w-16,84)
+  self:_fill(sample,"bg")
+  g.setColor(t.panel);g.rectangle("fill",sample.x+5,sample.y+5,sample.w-10,sample.h-10,t.radius,t.radius)
+  g.setColor(t.speaker);g.print("Character",sample.x+14,sample.y+12)
+  g.setColor(t.text);g.printf("A new story begins...",sample.x+14,sample.y+33,sample.w-28)
+  local items={}
+  for _,name in ipairs({"panel","speaker","text","button"}) do local key=name
+    items[#items+1]={label=key.." RGBA",color=t[key],fn=function()
+      self:_prompt(key.." RGBA (0..1)",table.concat(t[key],","),function(v)
+        local a={};for part in (v..","):gmatch("(.-),") do a[#a+1]=assert(tonumber(part),"invalid color") end
+        assert(#a==4,"four values required");self.c:command("setNovelTheme",{[key]=a})
+      end)
+    end}
+  end
+  for _,name in ipairs({"radius","speed"}) do local key=name
+    items[#items+1]={label=key..": "..t[key],fn=function()self:_prompt(key,t[key],function(v)self.c:command("setNovelTheme",{[key]=assert(tonumber(v))})end)end}
+  end
+  items[#items+1]={label="Reset theme",fn=function()self.c:command("resetNovelTheme")end}
+  local count=math.max(1,math.floor((r.h-120)/30))
+  self.themeOffset=math.max(0,math.min(self.themeOffset or 0,math.max(0,#items-count)))
+  for i=self.themeOffset+1,math.min(#items,self.themeOffset+count) do
+    local item=items[i];local rr=rect(r.x+8,r.y+116+(i-self.themeOffset-1)*30,r.w-16,26)
+    self:_button(rr,item.label,item.fn)
+    if item.color then g.setColor(item.color);g.rectangle("fill",rr.x+4,rr.y+4,18,18) end
+  end
+end
 function Shell:_storyView(r)
   local d=self.c:definition()
   if not d or not d.story then self.storyStage:clear();return self:_storyLinksView(r) end
@@ -771,6 +813,7 @@ function Shell:_storyView(r)
   self:_button(rect(r.x+10+3*bw,r.y+2,bw,25),"Cast",function()self.storyMode="cast";self.storyPicker=nil;self.castOffset=0 end,self.storyMode=="cast")
   self:_button(rect(r.x+12+4*bw,r.y+2,bw,25),"Animate",function()self.animate=not self.animate end,self.animate)
   local inner=rect(r.x,r.y+29,r.w,r.h-29)
+  if self.storyMode=="theme" then return self:_themeView(inner,d) end
   if self.storyMode=="graph" then self.storyStage:clear();self.storyDrag=nil;return self:_graphView(inner) end
   if self.storyMode=="links" or (n.kind~="say" and n.kind~="choice" and n.kind~="end") then
     self.storyStage:clear();self.storyDrag=nil;self.storyPicker=nil;return self:_storyLinksView(inner)
@@ -814,11 +857,13 @@ function Shell:_storyView(r)
   if not ok then self.storyStage:clear();self.c.status="Story stage: "..tostring(err) end
   self.g.setScissor(stage.x,stage.y,stage.w,stage.h)
   local panel=rect(stage.x+6,stage.y+stage.h*.75,stage.w-12,stage.h*.25-5)
-  self.g.setColor(.08,.1,.14,.86);self.g.rectangle("fill",panel.x,panel.y,panel.w,panel.h)
+  local theme=Theme.new(d.presentation and d.presentation.theme)
+  local radius=math.min(theme.radius,panel.h/2)
+  self.g.setColor(theme.panel);self.g.rectangle("fill",panel.x,panel.y,panel.w,panel.h,radius,radius)
   self.g.setScissor(panel.x,panel.y,panel.w,panel.h)
-  self:_text(n.speaker or id,panel.x+6,panel.y+3,"accent")
+  self.g.setColor(theme.speaker);self.g.print(n.speaker or id,panel.x+6,panel.y+3)
   local body=n.kind=="say" and n.text or n.kind=="choice" and table.concat((function()local t={};for _,o in ipairs(n.options) do t[#t+1]=o.text end;return t end)()," / ") or "End"
-  self.g.setColor(colors.text);self.g.printf(body,panel.x+6,panel.y+18,math.max(1,panel.w-12))
+  self.g.setColor(theme.text);self.g.printf(body,panel.x+6,panel.y+18,math.max(1,panel.w-12))
   self.g.setScissor()
   if self.storyDrag then
     local a=self.storyDrag.actor
@@ -1088,7 +1133,8 @@ function Shell:wheel(y,x,mouseY)
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
   if self.modal or self.drag or self.pan then return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
-    if self.storyMode=="cast" then self.castOffset=math.max(0,(self.castOffset or 0)-math.floor(y*3))
+    if self.storyMode=="theme" then self.themeOffset=math.max(0,(self.themeOffset or 0)-math.floor(y*3))
+    elseif self.storyMode=="cast" then self.castOffset=math.max(0,(self.castOffset or 0)-math.floor(y*3))
     elseif self.storyPicker then self.storyPicker.offset=math.max(0,(self.storyPicker.offset or 0)-math.floor(y*3))
     elseif self.storyMode=="graph" and self.graph then self.graphX,self.graphY=Graph.pan(self.graph,self.graphRect,self.graphX,self.graphY-y*75)
     else self.storyOffset=math.max(0,(self.storyOffset or 0)-math.floor(y*3)) end

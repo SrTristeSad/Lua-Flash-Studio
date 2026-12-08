@@ -1,0 +1,36 @@
+local D=require("editor.document")
+local C=require("editor.commands")
+local P=require("engine.project")
+local Player=require("engine.project_player")
+local d=D.new("hybrid","Hybrid","story")
+assert(C.setNovelTheme(d,{panel={.2,.3,.4,.9},speed=60}))
+assert(not C.setNovelTheme(d,{speed=0}))
+assert(C.setTransition(d,"start",.5))
+assert(C.appendDialogue(d,"start","Hero","Play?"))
+local ending=d:definition().story.nodes.start.next
+assert(C.addScene(d,"challenge"))
+assert(C.addObject(d,"challenge",{id="hero"}))
+assert(C.addKeyBinding(d,"challenge","go","space"))
+assert(C.setLogicRule(d,"challenge",1,{event="input.pressed:go",actions={{op="set",var="won",value=false}}}))
+assert(C.insertSceneGame(d,"start","challenge","won"))
+assert(C.renameScene(d,"challenge","bonus"))
+assert(not C.removeScene(d,"bonus"))
+local m=d:definition()
+local gameNode=m.story.nodes.start.next
+local gameId=m.story.nodes[gameNode].scene
+assert(m.games[gameId].scene=="bonus")
+local g={push=function()end,pop=function()end,origin=function()end,setScissor=function()end,setColor=function()end,setFont=function()end,rectangle=function()end,printf=function()end,translate=function()end,scale=function()end,rotate=function()end}
+local font={getHeight=function()return 12 end,getWrap=function(_,t)return #t,{t}end}
+local p=Player.new(P.decode(d:encode()),{graphics=g,font=font})
+assert(p.theme.speed==60)
+p:advance();p:advance();assert(p.host.active and p.story.current==gameNode)
+local child=p.host.active.game.player
+assert(child.kind=="scene" and child.scene.id=="bonus")
+p:resize(800,450);assert(child.width==800)
+p:draw();p:dispatch("keypressed","space");p:update(.01)
+assert(child.closed and p.story.current==ending and p.story.variables.won==false and not p.host.active)
+p:close()
+assert(C.resetNovelTheme(d))
+assert(d:undo())
+assert(d:definition().presentation.theme.speed==60)
+print("Native declarative minigame and theme authoring passed")

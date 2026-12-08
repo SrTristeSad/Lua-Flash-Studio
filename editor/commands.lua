@@ -44,6 +44,7 @@ function C.renameScene(doc,old,new)
     if rename(d.scenes,old,new) then
       if d.entry.kind=="scene" and d.entry.id==old then d.entry.id=new end
       for _,s in pairs(d.scenes) do for _,o in ipairs(s.objects) do if o.instance==old then o.instance=new end end end
+      for _,v in pairs(d.games) do if type(v)=="table" and v.scene==old then v.scene=new end end
     end
     -- Narrative minigame scene names refer to trusted game factories, not these scene IDs.
   end)

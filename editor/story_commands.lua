@@ -265,4 +265,41 @@ function S.removeExpression(doc,character,expression)
     -- Project validation rejects referenced or last expression.
   end)
 end
+function S.setNovelTheme(doc,values)
+  return doc:edit("Novel theme",function(d)
+    d.presentation=d.presentation or {};d.presentation.theme=d.presentation.theme or {}
+    for k,v in pairs(copy(values)) do d.presentation.theme[k]=v end
+  end)
+end
+function S.resetNovelTheme(doc)
+  return doc:edit("Reset novel theme",function(d)
+    if d.presentation then d.presentation.theme=nil end
+  end)
+end
+function S.setTransition(doc,name,duration)
+  return doc:edit("Narrative transition",function(d)
+    local n=node(d,name);visible(n);n.view=n.view or {};n.view.duration=duration
+  end)
+end
+-- Insertion preserves the existing dialogue and continuation.
+function S.insertSceneGame(doc,name,sceneName,result)
+  return doc:edit("Insert 2D minigame",function(d)
+    local n=node(d,name);assert(n.kind=="say" or n.kind=="end","select a dialogue or ending")
+    local scene=assert(d.scenes[id(sceneName)],"unknown 2D scene")
+    assert(scene.logic,"create scene events first")
+    id(result)
+    local gameId=fresh(d.games,"scene_game")
+    d.games[gameId]={scene=sceneName,result=result}
+    local nodes=d.story.nodes
+    if n.kind=="say" then
+      local nextId=fresh(nodes,"minigame")
+      nodes[nextId]={kind="minigame",scene=gameId,resultVar=result,next=n.next}
+      n.next=nextId
+    else
+      local ending=fresh(nodes,"end")
+      nodes[ending]=copy(n)
+      nodes[name]={kind="minigame",scene=gameId,resultVar=result,next=ending}
+    end
+  end)
+end
 return S
