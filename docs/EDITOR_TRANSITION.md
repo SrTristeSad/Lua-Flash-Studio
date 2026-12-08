@@ -60,3 +60,6 @@ Story > Inspector > Novel theme: cores RGBA, raio e velocidade de texto, amostra
 
 ## Editor 0.14 — atividades opcionais e teste localizado
 Story > Inspector > Optional activity: botão em nó visível, F2 ou clique abre cena independente, Escape ou Back cancela, resultado escalar opcionalmente escrito em variável global. Narrativa e áudio pausados, sem avanço de nó, sinais activity.started/finished/cancelled para Lua confiável. Save/load bloqueados durante atividade. Botão fixo no topo (não hotspot livre). Redimensionar/trocar idioma durante atividade recompõe diálogo na volta. Test here/F7 inicia snapshot no nó visível ou cena selecionada; variáveis iniciais, sem reconstruir histórico/condições anteriores. CI 0.13 aprovado 47951946755; CI 0.14 pendente.
+
+## Editor 0.15 — hotspots e histórico
+No nó com atividade: Draw hotspot permite arrastar retângulo sobre o palco; coordenadas normalizadas, rótulo opcionalmente oculto e retorno ao botão fixo. Uma atividade por nó, retângulo simples, botão History tem prioridade em caso de sobreposição; F2 permanece acessível. Histórico F3 ou History, navegação por entrada/página, leitura de falas e escolhas (até 200 transições), suspende atualização narrativa sem modificar estado; áudio continua. Não é rollback. CI 0.14 aprovado 47952899477; CI 0.15 pendente.

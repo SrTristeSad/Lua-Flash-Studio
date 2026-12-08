@@ -17,6 +17,7 @@ local Audio=require("engine.audio")
 local Locale=require("engine.localization")
 local HUD=require("engine.project_ui")
 local Bus=require("engine.events")
+local Region=require("engine.activity_region")
 local Player={}
 Player.__index=Player
 local automatic={branch=true,set=true,chapter=true,call=true,["return"]=true}
@@ -176,7 +177,7 @@ function Player:resize(w,h,font)
 end
 -- Optional activity suspends the current dialogue and does not traverse a story link.
 function Player:openActivity()
-  if self.closed or self.kind~="story" or self.host.active then return false,"activity unavailable" end
+  if self.closed or self.kind~="story" or self.host.active or self.historyView then return false,"activity unavailable" end
   local a=self.story:node().activity
   if not a then return false,"no activity here" end
   local run={spec=a,node=self.story.current,revision=self.story.revision,paused={}}
@@ -221,29 +222,80 @@ function Player:cancelActivity()
   return self:_finishActivity(true)
 end
 function Player:_activityRect()
-  local w=math.min(200,math.max(1,self.width-16))
-  return {x=math.max(0,self.width-w-8),y=8,w=w,h=math.min(32,math.max(1,self.height-8))}
+  local a=not self.activity and self.story:node().activity
+  return Region.rect(a and a.region,{x=0,y=0,w=self.width,h=self.height})
 end
 function Player:_activityButton(label)
+  local a=not self.activity and self.story:node().activity
+  if a and a.region and a.region.hidden then return end
   local r=self:_activityRect();local g=self.g
   g.setScissor(r.x,r.y,r.w,r.h);g.setColor(self.theme.button)
   g.rectangle("fill",r.x,r.y,r.w,r.h,5,5)
   g.setColor(self.theme.text);g.printf(label,r.x+3,r.y+4,math.max(1,r.w-6),"center")
   g.setScissor()
 end
+-- History is read-only, independent of rollback and save state.
+function Player:openHistory()
+  if self.closed or self.kind~="story" or self.host.active or self.historyView then return false end
+  self.historyView={entries=self.playback:history(self.story,self.locale),page=1}
+  self.historyView.index=math.max(1,#self.historyView.entries)
+  return true
+end
+function Player:closeHistory()
+  if not self.historyView then return false end
+  self.historyView=nil;return true
+end
+function Player:_historyRect()
+  return {x=8,y=8,w=math.min(88,math.max(1,self.width-16)),h=math.min(32,math.max(1,self.height-8))}
+end
+function Player:_historyLines()
+  local h=self.historyView
+  local entry=h.entries[h.index]
+  local lines=entry and self:_wrap((entry.choice and "> " or entry.speaker~="" and entry.speaker..": " or "")..entry.text,math.max(1,self.width-48)) or {"No previous dialogue"}
+  if #lines==0 then lines={""} end
+  local line=math.max(1,self.font:getHeight()*1.3)
+  local per=math.max(1,math.floor((self.height-110)/line))
+  local pages=math.max(1,math.ceil(#lines/per))
+  h.page=math.max(1,math.min(h.page,pages))
+  return lines,per,pages,line
+end
+function Player:_historyStep(direction)
+  local h=self.historyView
+  local _,_,pages=self:_historyLines()
+  if direction<0 then
+    if h.page>1 then h.page=h.page-1
+    elseif h.index>1 then h.index=h.index-1;h.page=math.huge;self:_historyLines() end
+  else
+    if h.page<pages then h.page=h.page+1
+    elseif h.index<#h.entries then h.index=h.index+1;h.page=1 end
+  end
+end
+function Player:_drawHistory()
+  local g=self.g;local h=self.historyView
+  local lines,per,pages,line=self:_historyLines()
+  g.setScissor();g.setColor(.05,.06,.09,.98);g.rectangle("fill",0,0,self.width,self.height)
+  g.setColor(self.theme.speaker);g.printf("History | "..math.min(h.index,#h.entries).."/"..#h.entries,12,12,math.max(1,self.width-24))
+  g.setColor(self.theme.text)
+  for i=(h.page-1)*per+1,math.min(#lines,h.page*per) do
+    g.printf(lines[i],24,48+(i-(h.page-1)*per-1)*line,math.max(1,self.width-48))
+  end
+  g.printf("< Previous       "..h.page.."/"..pages.."       Next >",8,math.max(0,self.height-52),math.max(1,self.width-16),"center")
+  g.printf("Close (Esc / F3)",8,math.max(0,self.height-24),math.max(1,self.width-16),"center")
+end
 function Player:advance()
-  if self.closed or self.kind~="story" or self.host.active then return false end
+  if self.closed or self.kind~="story" or self.host.active or self.historyView then return false end
   if self.playback:advance(self.story,self.dialogue) then self:_settle(false);return true end
   return false
 end
 function Player:choose(index)
-  if self.closed or self.kind~="story" or self.host.active then return false end
+  if self.closed or self.kind~="story" or self.host.active or self.historyView then return false end
   if self.story:choose(index) then self:_settle(false);return true end
   return false
 end
 function Player:update(dt)
   assert(not self.closed and type(dt)=="number" and dt>=0 and dt<math.huge)
   if self.kind=="scene" then self.scene:update(dt);if self.hud then self.hud:sync() end;return end
+  if self.historyView then return end
   if self.host.active then
     self.host:update(dt)
     if self.activity then
@@ -317,9 +369,12 @@ function Player:draw()
       return
     end
     if self.host.active then self.host:draw(g,w,h);if self.activity then self:_activityButton("Back / Esc") end;return end
+    if self.historyView then self:_drawHistory();return end
     self.renderer:draw(self.stage.scene,self.camera,w,h)
     local n,l=self.story:node(),self.layout
     if n.activity then self:_activityButton(n.activity.label) end
+    local hr=self:_historyRect();g.setColor(self.theme.button);g.rectangle("fill",hr.x,hr.y,hr.w,hr.h,5,5)
+    g.setColor(self.theme.text);g.printf("History",hr.x,hr.y+4,hr.w,"center")
     g.setColor(self.theme.panel);g.rectangle("fill",l.x,l.y,l.w,l.h,self.theme.radius,self.theme.radius)
     g.setScissor(math.max(0,l.x),math.max(0,l.y),math.max(0,l.w),math.max(0,l.h))
     g.setColor(self.theme.speaker);g.printf(self.locale and self.locale:speaker(n) or n.speaker or "",l.bodyX,l.y+l.pad,l.bodyW)
@@ -344,6 +399,21 @@ end
 function Player:dispatch(event,...)
   assert(not self.closed)
   local a,b,c,d,e=...
+  if self.historyView then
+    if event=="keypressed" then
+      if a=="escape" or a=="f3" then return self:closeHistory()
+      elseif a=="left" or a=="up" then self:_historyStep(-1)
+      elseif a=="right" or a=="down" then self:_historyStep(1) end
+    elseif event=="wheelmoved" and b~=0 then self:_historyStep(b>0 and -1 or 1)
+    elseif event=="pointer" and c=="down" then
+      if e>=self.height-26 then return self:closeHistory()
+      elseif e>=self.height-58 then self:_historyStep(d<self.width/2 and -1 or 1) end
+    end
+    return true
+  end
+  if self.kind=="story" and not self.host.active then
+    if (event=="keypressed" and a=="f3") or (event=="pointer" and c=="down" and Region.hit(self:_historyRect(),d,e)) then return self:openHistory() end
+  end
   if self.kind=="story" and (self.activity or (not self.host.active and self.story:node().activity)) then
     local r=self:_activityRect()
     if (event=="pointer" and c=="down" and d>=r.x and d<r.x+r.w and e>=r.y and e<r.y+r.h)
@@ -432,6 +502,7 @@ end
 function Player:load(index)
   assert(not self.closed and self.slots,"story saves unavailable")
   if self.activity then return false,"finish or cancel optional activity before loading" end
+  if self.historyView then return false,"close history before loading" end
   -- Prepare independent story/host/stage; keep current state on failure.
   local candidate=setmetatable({},Player)
   for k,v in pairs(self) do candidate[k]=v end

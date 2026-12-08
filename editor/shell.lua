@@ -12,6 +12,7 @@ local Resources=require("engine.resources")
 local Buffer=require("editor.text_buffer")
 local Data=require("engine.game_data")
 local Theme=require("engine.novel_theme")
+local Region=require("engine.activity_region")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
@@ -24,7 +25,7 @@ function Shell.new(controller,options)
 end
 function Shell:resize(w,h)
   if self.closed then return end
-  self.width=w;self.height=h;self.drag=nil;self.pan=nil;self.hits={};self.storyDrag=nil
+  self.width=w;self.height=h;self.drag=nil;self.pan=nil;self.hits={};self.storyDrag=nil;self.regionDrag=nil
   if self.c.preview.player then self.c.preview.player:resize(w,h) end
 end
 function Shell:_fill(r,color)
@@ -42,7 +43,7 @@ function Shell:_prompt(label,value,apply,multiline)
   self.modal=Buffer.new(tostring(value or ""),multiline and 65536 or 256)
   self.modal.label=label;self.modal.apply=apply;self.modal.multiline=multiline==true
 end
-function Shell:_setTab(tab) self.tab=tab;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
+function Shell:_setTab(tab) self.tab=tab;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
     self.c:create(id,id,kind);self:_setTab(kind=="scene" and "scene" or "node")
@@ -74,7 +75,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.14  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.15  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -389,7 +390,20 @@ function Shell:_storyInspector(button,id,n,d)
         end)
       end)
     end)
-    if n.activity then button("Remove optional activity",function()self.c:command("clearActivity",id)end) end
+    if n.activity then
+      button("Draw hotspot",function()
+        self.storyMode="stage";self.storyPicker=nil;self.regionMode={doc=self.c:document(),revision=self.c:document().revision,node=id}
+        self.c.status="Drag a rectangle over the story stage; Esc cancels"
+      end)
+      if n.activity.region then
+        button(n.activity.region.hidden and "Show hotspot label" or "Hide hotspot label",function()
+          local r=Data.decode(Data.encode(n.activity.region));r.hidden=not r.hidden
+          self.c:command("setActivityRegion",id,r)
+        end)
+        button("Use fixed activity button",function()self.c:command("setActivityRegion",id,nil)end)
+      end
+      button("Remove optional activity",function()self.c:command("clearActivity",id)end)
+    end
     field("Transition seconds",n.view and n.view.duration or .25,function(v)self.c:command("setTransition",id,assert(tonumber(v)))end)
     field("Background ID",n.view and n.view.background or "",function(v)self.c:command("setNodeBackground",id,v~="" and v or nil)end)
     button("+ Catalog background",function()
@@ -874,10 +888,23 @@ function Shell:_storyView(r)
   local ok,err=pcall(self.storyStage.draw,self.storyStage,self.c,self.g,id,stage)
   if not ok then self.storyStage:clear();self.c.status="Story stage: "..tostring(err) end
   self.g.setScissor(stage.x,stage.y,stage.w,stage.h)
+  self.activityStage=stage
   if n.activity then
-    local theme=Theme.new(d.presentation and d.presentation.theme);local aw=math.min(120,stage.w*.45)
-    self.g.setColor(theme.button);self.g.rectangle("fill",stage.x+stage.w-aw-4,stage.y+4,aw,22,4,4)
-    self.g.setColor(theme.text);self.g.printf(n.activity.label,stage.x+stage.w-aw-4,stage.y+7,aw,"center")
+    local theme=Theme.new(d.presentation and d.presentation.theme)
+    local region=n.activity.region
+    local r=Region.rect(region,stage)
+    if region then
+      self.g.setColor(.2,.85,.65,.22);self.g.rectangle("fill",r.x,r.y,r.w,r.h)
+      self.g.setColor(.2,.85,.65,1);self.g.rectangle("line",r.x,r.y,r.w,r.h)
+    else
+      self.g.setColor(theme.button);self.g.rectangle("fill",r.x,r.y,r.w,r.h,4,4)
+    end
+    self.g.setColor(theme.text);self.g.printf(n.activity.label,r.x,r.y+3,r.w,"center")
+  end
+  if self.regionDrag then
+    local q=self.regionDrag
+    local r=Region.fromDrag(stage,q.x,q.y,q.mx or q.x,q.my or q.y,false)
+    if r then r=Region.rect(r,stage);self.g.setColor(.3,.9,.7,.8);self.g.rectangle("line",r.x,r.y,r.w,r.h) end
   end
   local panel=rect(stage.x+6,stage.y+stage.h*.75,stage.w-12,stage.h*.25-5)
   local theme=Theme.new(d.presentation and d.presentation.theme)
@@ -1073,6 +1100,7 @@ function Shell:keypressed(key,ctrl,shift)
   if self.closed then return end
   if self.c.preview.player then
     if key=="escape" then
+      if self.c.preview.player.historyView then return self.c.preview.player:closeHistory() end
       if self.c.preview.player.activity then return self.c.preview.player:cancelActivity() end
       return self.c:stopPreview()
     end
@@ -1094,7 +1122,7 @@ function Shell:keypressed(key,ctrl,shift)
   elseif ctrl and key=="y" then return self.c:history(true)
   elseif key=="f6" then return self:_preview()
   elseif key=="f7" then return self:_preview(true)
-  elseif key=="escape" then self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil
+  elseif key=="escape" then self.regionMode=nil;self.regionDrag=nil;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil
   elseif key=="g" then self.tool="move"
   elseif key=="r" then self.tool="rotate"
   elseif key=="s" and not ctrl then self.tool="scale" end
@@ -1119,6 +1147,14 @@ function Shell:pointer(phase,x,y,button)
   if phase=="down" then
     for i=#self.hits,1,-1 do local hit=self.hits[i];if inside(hit.r,x,y) then hit.fn();return end end
     if not self.modal and self.tab=="node" and self.storyMode=="stage" and not self.storyPicker then
+      local mode=self.regionMode
+      if mode then
+        local doc=self.c:document()
+        if mode.doc~=doc or mode.revision~=doc.revision or mode.node~=self.c.selection.id then self.regionMode=nil
+        elseif inside(self.activityStage,x,y) then
+          self.regionDrag={x=x,y=y,stage=self.activityStage,mode=mode};return
+        else return end
+      end
       self.storyDrag=self.storyStage:begin(self.c,self.c.selection.id,x,y)
       return
     end
@@ -1138,6 +1174,16 @@ function Shell:pointer(phase,x,y,button)
         if d then d.revision=self.c:document().revision;d.doc=self.c:document();d.scene=self.c.sceneId;self.drag=d
         else self.c.status=err end
       else self.c.selection:clear() end
+    end
+  elseif self.regionDrag and phase=="move" then
+    self.regionDrag.mx=x;self.regionDrag.my=y
+  elseif self.regionDrag and phase=="up" then
+    local q=self.regionDrag;self.regionDrag=nil;self.regionMode=nil
+    local doc=self.c:document();local mode=q.mode
+    if doc==mode.doc and doc.revision==mode.revision and self.c.selection.id==mode.node then
+      local a=self.c:definition().story.nodes[mode.node].activity
+      local region=Region.fromDrag(q.stage,q.x,q.y,x,y,a.region and a.region.hidden)
+      if region then self.c:command("setActivityRegion",mode.node,region) else self.c.status="Hotspot too small" end
     end
   elseif self.storyDrag and phase=="move" then
     self.storyDrag.mx=x;self.storyDrag.my=y

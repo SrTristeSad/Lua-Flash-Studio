@@ -314,10 +314,17 @@ function S.setSceneActivity(doc,name,sceneName,label,finishVar,resultVar)
       if not gameId or k<gameId then gameId=k end
     end end
     if not gameId then gameId=fresh(d.games,"scene_game");d.games[gameId]={scene=sceneName,result=finishVar} end
-    n.activity={game=gameId,label=label,resultVar=resultVar}
+    local region=n.activity and n.activity.region
+    n.activity={game=gameId,label=label,resultVar=resultVar,region=region}
   end)
 end
 function S.clearActivity(doc,name)
   return doc:edit("Remove optional activity",function(d)node(d,name).activity=nil end)
+end
+function S.setActivityRegion(doc,name,region)
+  return doc:edit("Activity hotspot",function(d)
+    local a=assert(node(d,name).activity,"no activity on node")
+    a.region=region and copy(region) or nil
+  end)
 end
 return S
