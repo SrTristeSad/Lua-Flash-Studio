@@ -17,12 +17,12 @@ local Brush=require("editor.map_brush")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
-  selected={.18,.38,.55},text={.92,.94,.97},muted={.65,.7,.77},accent={.36,.76,.88},stage={.095,.11,.14}}
+  selected={.34,.25,.56},text={.94,.94,.98},muted={.66,.66,.75},accent={.76,.63,.98},stage={.095,.11,.14}}
 local function inside(r,x,y) return r and x>=r.x and y>=r.y and x<r.x+r.w and y<r.y+r.h end
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
 function Shell.new(controller,options)
   return setmetatable({c=controller,g=options.graphics,font=options.font,options=options,
-    stageView=StageView.new(),storyStage=StoryStage.new(),storyMode="stage",timeline=Timeline.new(),zoom=1,panX=0,panY=0,tool="move",snap=false,inspectorOffset=0,animate=false,width=options.width or 960,height=options.height or 540,tab="scene",offset=0,hits={},closed=false},Shell)
+    stageView=StageView.new(),storyStage=StoryStage.new(),storyMode="stage",timeline=Timeline.new(),zoom=1,panX=0,panY=0,tool="move",snap=false,inspectorOffset=0,animate=false,width=options.width or 960,height=options.height or 540,tab="scene",screen="editor",advanced=false,offset=0,hits={},closed=false},Shell)
 end
 function Shell:resize(w,h)
   if self.closed then return end
@@ -36,18 +36,18 @@ function Shell:_text(t,x,y,color)
   self.g.setColor(colors[color or "text"]);self.g.print(tostring(t),x,y)
 end
 function Shell:_button(r,label,fn,active)
-  self:_fill(r,active and "selected" or "button")
-  self.g.setColor(colors.text);self.g.printf(label,r.x+2,r.y+4,math.max(1,r.w-4),"center")
+  local g=self.g;g.setColor(colors[active and "selected" or "button"]);g.rectangle("fill",r.x,r.y,r.w,r.h,5,5)
+  g.setColor(colors.text);g.printf(label,r.x+3,r.y+math.max(2,(r.h-self.font:getHeight())/2),math.max(1,r.w-6),"center")
   self.hits[#self.hits+1]={r=r,fn=fn}
 end
 function Shell:_prompt(label,value,apply,multiline)
   self.modal=Buffer.new(tostring(value or ""),multiline and 65536 or 256)
   self.modal.label=label;self.modal.apply=apply;self.modal.multiline=multiline==true
 end
-function Shell:_setTab(tab) self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
+function Shell:_setTab(tab) self.screen="editor";self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
-    self.c:create(id,id,kind);self:_setTab(kind=="scene" and "scene" or "node")
+    if self.c:create(id,id,kind) then self:goHome() end
   end)
 end
 function Shell:_preview(selected)
@@ -76,13 +76,13 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.16  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.17  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
 function Shell:_browser(r)
   self:_fill(r,"panel")
-  local tabs={{"scene","Scenes"},{"object","Objects"},{"asset","Assets"},{"animation","Anim"},{"node","Story"}}
+  local tabs={{"scene","Cenas"},{"object","Obj."},{"asset","Arq."},{"animation","Anim."},{"node","VN"}}
   local bw=r.w/#tabs
   for i,t in ipairs(tabs) do self:_button(rect(r.x+(i-1)*bw,r.y,bw-1,27),t[2],function()self:_setTab(t[1])end,self.tab==t[1]) end
   local add
@@ -125,7 +125,7 @@ function Shell:_browser(r)
   self.g.setScissor()
 end
 function Shell:_inspector(r)
-  self:_fill(r,"panel");self:_text("Inspector",r.x+8,r.y+8)
+  self:_fill(r,"panel");self:_text("Propriedades",r.x+8,r.y+8)
   local s=self.c.selection;local o=self.c:selectedObject();local def=self.c:definition()
   local key=(s.kind or "")..":"..(s.scene or "")..":"..(s.id or "")
   if self.inspectorKey~=key then self.inspectorOffset=0;self.inspectorKey=key end
@@ -287,7 +287,7 @@ function Shell:_newAnimation()
     self:_prompt("Atlas asset ID","",function(asset)
       self:_prompt("Initial clip ID","idle",function(clipName)
         self:_clipPrompt(asset,nil,function(clip)
-          if self.c:command("addAnimation",name,asset,clipName,clip) then self.c:select("animation",name) end
+          if self.c:command("addAnimation",name,asset,clipName,clip) then self:_openItem("animation",name) end
         end)
       end)
     end)
@@ -802,7 +802,7 @@ function Shell:_castView(r,d,id,n)
   end
   local w=(r.w-16)/2
   self:_button(rect(r.x+4,r.y+r.h-28,w,25),"Prev",function()self.castOffset=math.max(0,self.castOffset-count)end)
-  self:_button(rect(r.x+8+w,r.y+r.h-28,w,25),"Next",function()self.castOffset=math.min(math.max(0,#items-count),self.castOffset+count)end)
+  self:_button(rect(r.x+8+w,r.y+r.h-28,w,25),"Próxima",function()self.castOffset=math.min(math.max(0,#items-count),self.castOffset+count)end)
 end
 function Shell:_themeView(r,d)
   local t=Theme.new(d.presentation and d.presentation.theme)
@@ -842,11 +842,11 @@ function Shell:_storyView(r)
   local n=d.story.nodes[id];if not n then return end
   self.storyRect=r
   local bw=(r.w-20)/5
-  self:_button(rect(r.x+4,r.y+2,bw,25),"Stage",function()self.storyMode="stage";self.storyPicker=nil end,self.storyMode=="stage")
-  self:_button(rect(r.x+6+bw,r.y+2,bw,25),"Links",function()self.storyMode="links";self.storyPicker=nil end,self.storyMode=="links")
-  self:_button(rect(r.x+8+2*bw,r.y+2,bw,25),"Graph",function()self.storyMode="graph";self.storyPicker=nil;self.graphFocus=true end,self.storyMode=="graph")
-  self:_button(rect(r.x+10+3*bw,r.y+2,bw,25),"Cast",function()self.storyMode="cast";self.storyPicker=nil;self.castOffset=0 end,self.storyMode=="cast")
-  self:_button(rect(r.x+12+4*bw,r.y+2,bw,25),"Animate",function()self.animate=not self.animate end,self.animate)
+  self:_button(rect(r.x+4,r.y+2,bw,25),"Cena",function()self.storyMode="stage";self.storyPicker=nil end,self.storyMode=="stage")
+  self:_button(rect(r.x+6+bw,r.y+2,bw,25),"Conexões",function()self.storyMode="links";self.storyPicker=nil end,self.storyMode=="links")
+  self:_button(rect(r.x+8+2*bw,r.y+2,bw,25),"Fluxo",function()self.storyMode="graph";self.storyPicker=nil;self.graphFocus=true end,self.storyMode=="graph")
+  self:_button(rect(r.x+10+3*bw,r.y+2,bw,25),"Elenco",function()self.storyMode="cast";self.storyPicker=nil;self.castOffset=0 end,self.storyMode=="cast")
+  self:_button(rect(r.x+12+4*bw,r.y+2,bw,25),"Animar",function()self.animate=not self.animate end,self.animate)
   local inner=rect(r.x,r.y+29,r.w,r.h-29)
   if self.storyMode=="theme" then return self:_themeView(inner,d) end
   if self.storyMode=="graph" then self.storyStage:clear();self.storyDrag=nil;return self:_graphView(inner) end
@@ -880,8 +880,8 @@ function Shell:_storyView(r)
     end
     local w=(inner.w-20)/3
     self:_button(rect(inner.x+4,inner.y+inner.h-28,w,25),"Prev",function()p.offset=math.max(0,p.offset-count)end)
-    self:_button(rect(inner.x+8+w,inner.y+inner.h-28,w,25),"Cancel",function()self.storyPicker=nil end)
-    self:_button(rect(inner.x+12+2*w,inner.y+inner.h-28,w,25),"Next",function()p.offset=math.min(math.max(0,#assets-count),p.offset+count)end)
+    self:_button(rect(inner.x+8+w,inner.y+inner.h-28,w,25),"Cancelar",function()self.storyPicker=nil end)
+    self:_button(rect(inner.x+12+2*w,inner.y+inner.h-28,w,25),"Próxima",function()p.offset=math.min(math.max(0,#assets-count),p.offset+count)end)
     return
   end
   local w=math.min(inner.w-16,(inner.h-101)*16/9);local h=w*9/16
@@ -925,9 +925,9 @@ function Shell:_storyView(r)
   end
   local y=stage.y+h+6;local b=(inner.w-20)/3
   local function pick(mode)self.storyPicker={id=id,doc=self.c:document(),mode=mode,offset=0};self.storyDrag=nil end
-  self:_button(rect(inner.x+4,y,b,25),"Background",function()pick("background")end)
-  self:_button(rect(inner.x+8+b,y,b,25),"+ Character",function()pick("character")end)
-  self:_button(rect(inner.x+12+2*b,y,b,25),"Edit text",function()
+  self:_button(rect(inner.x+4,y,b,25),"Cenário",function()pick("background")end)
+  self:_button(rect(inner.x+8+b,y,b,25),"+ Personagem",function()pick("character")end)
+  self:_button(rect(inner.x+12+2*b,y,b,25),"Editar diálogo",function()
     if n.kind=="say" then
       local doc=self.c:document();local revision=doc.revision
       self:_prompt("Dialogue | Ctrl+Enter applies",n.text,function(t)
@@ -937,18 +937,18 @@ function Shell:_storyView(r)
     else self.c.status="Select a dialogue to edit text" end
   end)
   y=y+29
-  self:_button(rect(inner.x+4,y,b,25),"+ Dialogue",function()
+  self:_button(rect(inner.x+4,y,b,25),"+ Diálogo",function()
     self:_prompt("Speaker",n.speaker or "",function(speaker)
       self:_prompt("Dialogue","",function(t)
         if self.c:command("appendDialogue",id,speaker,t) and n.kind=="say" then self.c:select("node",self.c:definition().story.nodes[id].next) end
       end,true)
     end)
   end)
-  self:_button(rect(inner.x+8+b,y,b,25),"+ 2 Routes",function()
+  self:_button(rect(inner.x+8+b,y,b,25),"+ Escolhas",function()
     if n.kind~="end" then self.c.status="Select an ending to create two routes";return end
     self:_prompt("First choice","",function(a)self:_prompt("Second choice","",function(b)self.c:command("branchEnding",id,a,b)end)end)
   end)
-  self:_button(rect(inner.x+12+2*b,y,b,25),"Next",function()
+  self:_button(rect(inner.x+12+2*b,y,b,25),"Próxima",function()
     if n.next then self.c:select("node",n.next) else self.storyMode="links" end
   end)
 end
@@ -1129,11 +1129,19 @@ function Shell:draw()
     g.origin();g.setScissor();g.setFont(self.font);g.clear(colors.bg)
     local w,h=self.width,self.height
     if w<640 or h<400 then self.view=nil;self.markers={};self:_text("Resize window to at least 640 x 400",8,8);return end
-    self:_toolbar()
-    local side=math.floor(math.min(240,w*.26));local inspector=math.floor(math.min(240,w*.25))
-    self.browser=rect(0,64,side,h-88)
-    local stage=rect(side+4,64,w-side-inspector-8,h-88)
-    self:_browser(self.browser);self:_viewport(stage);self:_inspector(rect(w-inspector,64,inspector,h-88))
+    self:_studioHeader()
+    local stage=rect(0,52,w,h-120)
+    if not self.c:document() then self.screen="projects" end
+    if self.screen=="home" or self.screen=="projects" then self:_studioHome(stage)
+    elseif self.tab=="node" and not self.advanced then
+      self.inspectorRect=nil;self.browser=nil;self:_viewport(stage)
+    else
+      local side=math.floor(math.min(210,w*.24));local inspector=math.floor(math.min(240,w*.25))
+      self.browser=rect(0,52,side,h-120)
+      stage=rect(side+4,52,w-side-inspector-8,h-120)
+      self:_browser(self.browser);self:_viewport(stage);self:_inspector(rect(w-inspector,52,inspector,h-120))
+    end
+    self:_studioFooter()
     self:_fill(rect(0,h-24,w,24),"bar")
     self:_text(self.c.status,8,h-21,"muted")
     if self.modal then
@@ -1155,8 +1163,8 @@ function Shell:draw()
       else local b=self.modal;local before=b.value:sub(1,b.cursor);local shown=before.."|"..b.value:sub(b.cursor+1)
         self:_text(shown,field.x+4-math.max(0,self.font:getWidth(before)-field.w+16),field.y+6,b.all and "accent" or "text") end
       g.setScissor()
-      self:_button(rect(m.x+12,m.y+m.h-44,(m.w-36)/2,28),"Cancel",function()self.modal=nil end)
-      self:_button(rect(m.x+m.w/2+6,m.y+m.h-44,(m.w-36)/2,28),"Apply",function()self:_apply()end)
+      self:_button(rect(m.x+12,m.y+m.h-44,(m.w-36)/2,28),"Cancelar",function()self.modal=nil end)
+      self:_button(rect(m.x+m.w/2+6,m.y+m.h-44,(m.w-36)/2,28),"Aplicar",function()self:_apply()end)
     end
   end)
   g.pop();if not ok then error(err,0) end
@@ -1224,6 +1232,7 @@ function Shell:keypressed(key,ctrl,shift)
   elseif ctrl and key=="y" then return self.c:history(true)
   elseif key=="f6" then return self:_preview()
   elseif key=="f7" then return self:_preview(true)
+  elseif key=="f8" then self:goHome();return
   elseif key=="escape" then self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil
   elseif key=="g" then self.tool="move"
   elseif key=="r" then self.tool="rotate"
@@ -1232,6 +1241,10 @@ end
 function Shell:pointer(phase,x,y,button)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("pointer","mouse",button,phase,x,y,self.width,self.height) end
+  if self.screen=="home" or self.screen=="projects" then
+    if phase=="down" and button==1 then for i=#self.hits,1,-1 do local hit=self.hits[i];if inside(hit.r,x,y) then hit.fn();return end end end
+    return
+  end
   local v=self.view
   if button==3 and self.tab=="map" then
     if phase=="down" and not self.modal and inside(self.mapGrid,x,y) then self.mapPan={x=x,y=y,col=self.mapCol,row=self.mapRow}
@@ -1328,6 +1341,7 @@ function Shell:wheel(y,x,mouseY)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
   if self.modal or self.drag or self.pan or self.mapStroke or self.mapPan then return end
+  if self.screen=="home" or self.screen=="projects" then self.homeOffset=math.max(0,(self.homeOffset or 0)-math.floor(y*3));return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
     if self.storyMode=="theme" then self.themeOffset=math.max(0,(self.themeOffset or 0)-math.floor(y*3))
     elseif self.storyMode=="cast" then self.castOffset=math.max(0,(self.castOffset or 0)-math.floor(y*3))
@@ -1365,4 +1379,5 @@ function Shell:quit()
   end
   self.c:stopPreview();self.closed=true;return false
 end
+require("editor.studio_navigation").install(Shell)
 return Shell

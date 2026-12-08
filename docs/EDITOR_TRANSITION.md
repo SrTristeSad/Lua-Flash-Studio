@@ -66,3 +66,6 @@ No nó com atividade: Draw hotspot permite arrastar retângulo sobre o palco; co
 
 ## Editor 0.16 — menu e tilemaps
 Novel theme > Main menu ON/OFF: menu inicial opcional com título, New game, Continue (slot 1), sem avanço de história antes de iniciar. Test here ignora menu. Scene > Inspector > Tilemap editor: cria/associa mapa de atlas, camadas, pintura/borracha com undo por pincelada, seleção de frame, pan, sólido e colisão gerada; palco 2D renderiza mapa. Grade ortogonal finita, sem redimensionar/reordenar camadas ou tiles animados; menu sem fundo personalizado ou galeria. CI 0.15 aprovado 47954259832; CI 0.16 pendente.
+
+## Editor 0.17 — reformulação de navegação
+Tela Projetos, História central com seções e criação na barra inferior, edição focada de cena, propriedades opcionais, rotas, acesso contextual a animações, recursos, jogos 2D, objetos, mapas e eventos. Editor.bat para Windows. Sem alterações ao runtime ou formato de projeto. A interface técnica anterior é reaproveitada nas áreas especializadas; rótulos internos ainda parcialmente em inglês. CI 0.16 aprovado 47955049521, 0.17 pendente.

@@ -96,3 +96,6 @@ Optional activity: abre minijogo por botão ou F2 sem avançar história. Back/E
 Draw hotspot no Inspector: posicione a atividade sobre um objeto do cenário, com rótulo opcional. History/F3 mostra falas e escolhas anteriores em modo de consulta; Escape fecha. Não altera decisões.
 
 Novel theme > Main menu ativa tela inicial New game/Continue (slot 1). Scene > Tilemap editor cria mapa com atlas, camadas, pintura, borracha (frame 0), colisores e pan com botão do meio. Test here ignora menu.
+
+## Editor 0.17 — navegação centrada na história
+No Windows, execute Editor.bat (LÖVE 11.5 instalado). A tela História agrupa cenas, animações e jogos 2D; ações de criação ficam na parte inferior. Cena narrativa abre em modo focado, com Propriedades opcionais; F8 retorna à História. Os editores técnicos de animação/2D continuam reaproveitados nesta primeira etapa. Ainda não há timeline cinematográfica geral nem chamada arbitrária de cena a partir de jogo 2D. Núcleo sem alterações.
