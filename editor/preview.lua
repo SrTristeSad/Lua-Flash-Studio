@@ -11,7 +11,7 @@ function Preview:start(document,options)
   assert(type(options)=="table","preview options required")
   if self.player then return false,"preview already active" end
   local opts={}
-  for _,k in ipairs({"graphics","font","width","height","theme","language","physics","audio","factories","resourceBudget","scene","gameOptions"}) do opts[k]=options[k] end
+  for _,k in ipairs({"graphics","font","width","height","theme","language","physics","audio","factories","resourceBudget","scene","gameOptions","entryScene","storyStart"}) do opts[k]=options[k] end
   -- Separate storage for each preview session, never project saves on disk.
   local saves={}
   opts.filesystem={read=function(k)return saves[k]end,write=function(k,v)saves[k]=v;return true end}

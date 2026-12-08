@@ -302,4 +302,22 @@ function S.insertSceneGame(doc,name,sceneName,result)
     end
   end)
 end
+-- Optional activity is a button on a visible node, not a narrative transition.
+function S.setSceneActivity(doc,name,sceneName,label,finishVar,resultVar)
+  return doc:edit("Optional 2D activity",function(d)
+    local n=node(d,name);visible(n)
+    local s=assert(d.scenes[id(sceneName)],"unknown scene")
+    assert(s.logic,"create scene logic first");id(finishVar)
+    if resultVar then id(resultVar) end
+    local gameId
+    for k,v in pairs(d.games) do if type(v)=="table" and v.scene==sceneName and v.result==finishVar then
+      if not gameId or k<gameId then gameId=k end
+    end end
+    if not gameId then gameId=fresh(d.games,"scene_game");d.games[gameId]={scene=sceneName,result=finishVar} end
+    n.activity={game=gameId,label=label,resultVar=resultVar}
+  end)
+end
+function S.clearActivity(doc,name)
+  return doc:edit("Remove optional activity",function(d)node(d,name).activity=nil end)
+end
 return S

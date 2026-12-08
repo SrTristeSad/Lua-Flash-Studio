@@ -61,7 +61,7 @@ Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/n
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
 
-## Editor 0.13 — tema e minijogos
+## Editor 0.14 — atividades opcionais
 
 Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Interface gráfica provisória; o núcleo validado permanece na branch core-1.0-rc1.
 
@@ -90,3 +90,5 @@ Story: seletor com miniaturas, edição de texto no painel sobre o palco, cursor
 Story > Cast: biblioteca reutilizável de personagens e expressões. Events / logic: colisões e botões de toque, configurados por dados. Hitbox mostra contornos de corpos e sensores no palco 2D.
 
 Story > Inspector > Novel theme personaliza cores, raio, velocidade; Transition seconds altera a transição do palco. + 2D minigame conecta uma cena com regras de lógica à narrativa, usando uma variável de conclusão escalar (não inicializar até finalizar). Cada execução cria runtime independente. Saves durante esse tipo de jogo ainda não suportados; fábricas Lua antigas continuam disponíveis.
+
+Optional activity: abre minijogo por botão ou F2 sem avançar história. Back/Escape cancela; conclusão registra resultado apenas se configurado. Test here (F7) testa nó/cena selecionados em snapshot independente, sem simular história anterior.

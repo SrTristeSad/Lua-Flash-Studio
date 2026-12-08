@@ -48,10 +48,15 @@ function Shell:_new(kind)
     self.c:create(id,id,kind);self:_setTab(kind=="scene" and "scene" or "node")
   end)
 end
-function Shell:_preview()
+function Shell:_preview(selected)
   local o={}
   for k,v in pairs(self.options) do o[k]=v end
   o.width=self.width;o.height=self.height
+  if selected then
+    if self.tab=="node" and self.c.selection.kind=="node" then o.storyStart=self.c.selection.id
+    elseif self.c.sceneId and self.tab~="node" then o.entryScene=self.c.sceneId
+    else self.c.status="Select a story node or 2D scene";return end
+  end
   self.c:startPreview(o)
 end
 function Shell:_toolbar()
@@ -65,11 +70,11 @@ function Shell:_toolbar()
       else self.c:open() end
     end},{"Save",function()self.c:save()end},
     {"Undo",function()self.c:history(false)end},{"Redo",function()self.c:history(true)end},
-    {"Play",function()self:_preview()end}
+    {"Play",function()self:_preview()end},{"Test here",function()self:_preview(true)end}
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.13  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.14  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -372,6 +377,19 @@ function Shell:_storyInspector(button,id,n,d)
   end
   button("Novel theme",function()self.storyMode="theme";self.storyPicker=nil;self.themeOffset=0 end)
   if n.kind=="say" or n.kind=="choice" or n.kind=="end" then
+    button(n.activity and "Edit optional activity" or "+ Optional activity",function()
+      local previous=n.activity and d.games[n.activity.game]
+      self:_prompt("2D scene ID",type(previous)=="table" and previous.scene or "",function(scene)
+        self:_prompt("Button label",n.activity and n.activity.label or "Play",function(label)
+          self:_prompt("Scene completion variable",type(previous)=="table" and previous.result or "done",function(finish)
+            self:_prompt("Story result variable (empty = ignore)",n.activity and n.activity.resultVar or "",function(result)
+              self.c:command("setSceneActivity",id,scene,label,finish,result~="" and result or nil)
+            end)
+          end)
+        end)
+      end)
+    end)
+    if n.activity then button("Remove optional activity",function()self.c:command("clearActivity",id)end) end
     field("Transition seconds",n.view and n.view.duration or .25,function(v)self.c:command("setTransition",id,assert(tonumber(v)))end)
     field("Background ID",n.view and n.view.background or "",function(v)self.c:command("setNodeBackground",id,v~="" and v or nil)end)
     button("+ Catalog background",function()
@@ -856,6 +874,11 @@ function Shell:_storyView(r)
   local ok,err=pcall(self.storyStage.draw,self.storyStage,self.c,self.g,id,stage)
   if not ok then self.storyStage:clear();self.c.status="Story stage: "..tostring(err) end
   self.g.setScissor(stage.x,stage.y,stage.w,stage.h)
+  if n.activity then
+    local theme=Theme.new(d.presentation and d.presentation.theme);local aw=math.min(120,stage.w*.45)
+    self.g.setColor(theme.button);self.g.rectangle("fill",stage.x+stage.w-aw-4,stage.y+4,aw,22,4,4)
+    self.g.setColor(theme.text);self.g.printf(n.activity.label,stage.x+stage.w-aw-4,stage.y+7,aw,"center")
+  end
   local panel=rect(stage.x+6,stage.y+stage.h*.75,stage.w-12,stage.h*.25-5)
   local theme=Theme.new(d.presentation and d.presentation.theme)
   local radius=math.min(theme.radius,panel.h/2)
@@ -1049,7 +1072,10 @@ end
 function Shell:keypressed(key,ctrl,shift)
   if self.closed then return end
   if self.c.preview.player then
-    if key=="escape" then return self.c:stopPreview() end
+    if key=="escape" then
+      if self.c.preview.player.activity then return self.c.preview.player:cancelActivity() end
+      return self.c:stopPreview()
+    end
     return self.c.preview.player:dispatch("keypressed",key)
   end
   if self.modal then
@@ -1067,6 +1093,7 @@ function Shell:keypressed(key,ctrl,shift)
   elseif ctrl and key=="z" then return self.c:history(shift==true)
   elseif ctrl and key=="y" then return self.c:history(true)
   elseif key=="f6" then return self:_preview()
+  elseif key=="f7" then return self:_preview(true)
   elseif key=="escape" then self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil
   elseif key=="g" then self.tool="move"
   elseif key=="r" then self.tool="rotate"

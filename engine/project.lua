@@ -191,6 +191,14 @@ function Project:story()
     assert(type(n)=="table","invalid node")
     if n.view then validateView(n.view,catalog) end
     if n.kind=="minigame" then assert(self.manifest.games[n.scene],"undeclared game") end
+    if n.activity then
+      assert(n.kind=="say" or n.kind=="choice" or n.kind=="end","activity requires visible node")
+      local a=n.activity;fields(a,{game=true,label=true,resultVar=true})
+      assert(self.manifest.games[id(a.game)],"undeclared activity")
+      assert(type(a.label)=="string" and #a.label>0 and #a.label<=128,"invalid activity label")
+      require("engine.text").validate(a.label)
+      if a.resultVar then id(a.resultVar) end
+    end
     if n.kind=="choice" then array(n.options,128) end
     Presentation.validateAudio(self,n)
   end

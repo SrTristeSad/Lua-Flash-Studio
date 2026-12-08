@@ -16,6 +16,7 @@ local Controls=require("engine.virtual_controls")
 local Audio=require("engine.audio")
 local Locale=require("engine.localization")
 local HUD=require("engine.project_ui")
+local Bus=require("engine.events")
 local Player={}
 Player.__index=Player
 local automatic={branch=true,set=true,chapter=true,call=true,["return"]=true}
@@ -81,7 +82,7 @@ end
 function Player:setLanguage(language)
   assert(self.locale and not self.closed,"localization unavailable")
   self.locale:setLanguage(language)
-  if self.kind=="story" and not self.host.active then self:_sync(true) end
+  if self.kind=="story" and not self.host.active then self:_sync(true) elseif self.activity then self.activity.resized=true end
 end
 function Player:_sync(immediate)
   local n=self.story:node()
@@ -120,10 +121,16 @@ function Player.new(project,options)
   local self=setmetatable({project=project,g=options.graphics,font=options.font,
     resources=options.resources or Resources.new(options.graphics,options.resourceBudget),ownsResources=options.resources==nil,theme=Theme.new(options.theme or presentation.theme),
     factories=cloneMap(options.factories),services=options.services or {},gameOptions=options.gameOptions or {},physics=options.physics or (options.services or {}).physics,
-    width=dim(options.width or 960),height=dim(options.height or 540),closed=false},Player)
+    width=dim(options.width or 960),height=dim(options.height or 540),closed=false,events=Bus.new()},Player)
   project:preflight(self.resources)
   local kind,entry
-  if options.entryScene then kind="scene";entry=project:scene(options.entryScene) else kind,entry=project:openEntry() end
+  if options.entryScene then kind="scene";entry=project:scene(options.entryScene)
+  elseif options.storyStart then
+    kind="story";entry=project:story()
+    local n=assert(entry.nodes[options.storyStart],"unknown preview node")
+    assert(n.kind=="say" or n.kind=="choice" or n.kind=="end" or n.kind=="minigame","preview requires visible node or minigame")
+    entry.current=options.storyStart
+  else kind,entry=project:openEntry() end
   self.kind=kind
   if kind=="story" then
     if presentation.translations then self.locale=Locale.new(presentation.translations,options.language or presentation.language,presentation.fallback) end
@@ -164,8 +171,65 @@ function Player:resize(w,h,font)
   if self.kind=="story" then
     self.camera=Camera.new(w,h);self.stage:resize(w,h)
     self.layout=Dialogue.layout(w,h,self.font:getHeight())
-    if self.host.active then self.host:dispatch("resize",w,h) else self:_sync(true) end
+    if self.host.active then if self.activity then self.activity.resized=true end;self.host:dispatch("resize",w,h) else self:_sync(true) end
   end
+end
+-- Optional activity suspends the current dialogue and does not traverse a story link.
+function Player:openActivity()
+  if self.closed or self.kind~="story" or self.host.active then return false,"activity unavailable" end
+  local a=self.story:node().activity
+  if not a then return false,"no activity here" end
+  local run={spec=a,node=self.story.current,revision=self.story.revision,paused={}}
+  local ok,err=pcall(function()
+    self.host:start(a.game,self.gameOptions);self.host:dispatch("resize",self.width,self.height)
+    if self.audio then
+      for _,channel in ipairs({"music","voice","effects"}) do
+        if not self.audio.paused[channel] then
+          run.paused[#run.paused+1]=channel;self.audio:pause(channel)
+        end
+      end
+    end
+  end)
+  if not ok then
+    pcall(self.host.close,self.host)
+    for _,ch in ipairs(run.paused) do pcall(self.audio.resume,self.audio,ch) end
+    return false,tostring(err)
+  end
+  self.activity=run
+  self.events:emit("activity.started",a.game)
+  return true
+end
+function Player:_finishActivity(cancelled,result)
+  local run=self.activity
+  if not run then return false end
+  self.activity=nil
+  local ok,err=pcall(self.host.close,self.host)
+  local same=self.story.current==run.node and self.story.revision==run.revision
+  for _,ch in ipairs(run.paused) do
+    local resumed,reason=pcall(self.audio.resume,self.audio,ch)
+    if not resumed and ok then ok=false;err=reason end
+  end
+  if not same then return false,"story changed during activity" end
+  if not cancelled and run.spec.resultVar then self.story.variables[run.spec.resultVar]=result end
+  if run.resized then self:_sync(true) end
+  self.events:emit(cancelled and "activity.cancelled" or "activity.finished",run.spec.game,result)
+  if not ok then return false,tostring(err) end
+  return true
+end
+function Player:cancelActivity()
+  if self.closed then return false end
+  return self:_finishActivity(true)
+end
+function Player:_activityRect()
+  local w=math.min(200,math.max(1,self.width-16))
+  return {x=math.max(0,self.width-w-8),y=8,w=w,h=math.min(32,math.max(1,self.height-8))}
+end
+function Player:_activityButton(label)
+  local r=self:_activityRect();local g=self.g
+  g.setScissor(r.x,r.y,r.w,r.h);g.setColor(self.theme.button)
+  g.rectangle("fill",r.x,r.y,r.w,r.h,5,5)
+  g.setColor(self.theme.text);g.printf(label,r.x+3,r.y+4,math.max(1,r.w-6),"center")
+  g.setScissor()
 end
 function Player:advance()
   if self.closed or self.kind~="story" or self.host.active then return false end
@@ -182,6 +246,11 @@ function Player:update(dt)
   if self.kind=="scene" then self.scene:update(dt);if self.hud then self.hud:sync() end;return end
   if self.host.active then
     self.host:update(dt)
+    if self.activity then
+      local run=self.host.active
+      if run and run.done then return self:_finishActivity(false,run.value) end
+      return
+    end
     local done,result=self.host:takeResult()
     if done then
       assert(self.story.revision==self.gameRevision and self.story.current==self.gameNode,"story changed during independent game")
@@ -247,9 +316,10 @@ function Player:draw()
       if self.hud then self.hud.ui:draw(g) end
       return
     end
-    if self.host.active then self.host:draw(g,w,h);return end
+    if self.host.active then self.host:draw(g,w,h);if self.activity then self:_activityButton("Back / Esc") end;return end
     self.renderer:draw(self.stage.scene,self.camera,w,h)
     local n,l=self.story:node(),self.layout
+    if n.activity then self:_activityButton(n.activity.label) end
     g.setColor(self.theme.panel);g.rectangle("fill",l.x,l.y,l.w,l.h,self.theme.radius,self.theme.radius)
     g.setScissor(math.max(0,l.x),math.max(0,l.y),math.max(0,l.w),math.max(0,l.h))
     g.setColor(self.theme.speaker);g.printf(self.locale and self.locale:speaker(n) or n.speaker or "",l.bodyX,l.y+l.pad,l.bodyW)
@@ -273,8 +343,15 @@ function Player:draw()
 end
 function Player:dispatch(event,...)
   assert(not self.closed)
-  if self.kind=="story" and self.host.active then return self.host:dispatch(event,...) end
   local a,b,c,d,e=...
+  if self.kind=="story" and (self.activity or (not self.host.active and self.story:node().activity)) then
+    local r=self:_activityRect()
+    if (event=="pointer" and c=="down" and d>=r.x and d<r.x+r.w and e>=r.y and e<r.y+r.h)
+       or (event=="keypressed" and ((self.activity and a=="escape") or (not self.activity and a=="f2"))) then
+      if self.activity then return self:cancelActivity() else return self:openActivity() end
+    end
+  end
+  if self.kind=="story" and self.host.active then return self.host:dispatch(event,...) end
   if self.kind=="scene" then
     if event=="keypressed" then self.actions:key(a,true)
     elseif event=="keyreleased" then self.actions:key(a,false)
@@ -340,6 +417,7 @@ function Player:_legacyMusic()
 end
 function Player:save(index)
   assert(not self.closed and self.slots,"story saves unavailable")
+  if self.activity then return false,"finish or cancel optional activity before saving" end
   local success,ok,reason=pcall(function()
     local raw=self.host.active and self.host:checkpoint() or nil
     return self.slots:write(index,self.story,raw,{music=self.musicDirective or false},function(d) return self:_validatePresentation(d) end)
@@ -353,6 +431,7 @@ function Player:inspectSlot(index)
 end
 function Player:load(index)
   assert(not self.closed and self.slots,"story saves unavailable")
+  if self.activity then return false,"finish or cancel optional activity before loading" end
   -- Prepare independent story/host/stage; keep current state on failure.
   local candidate=setmetatable({},Player)
   for k,v in pairs(self) do candidate[k]=v end
