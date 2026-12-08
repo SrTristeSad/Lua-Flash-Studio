@@ -76,7 +76,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.23  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.24  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -370,9 +370,9 @@ function Shell:_storyInspector(button,id,n,d)
   elseif n.kind=="call" then target("Call target","target")
   elseif n.kind=="minigame" then
     local game=d.games[n.scene]
-    if type(game)=="table" then button("2D scene: "..game.scene,function()self.c:select("scene",game.scene);self:_setTab("scene")end)
+    if type(game)=="table" then button((game.cinematic and "Animação: " or "Cena 2D: ")..game.scene,function()self:_openItem("scene",game.scene)end)
     else field("Game factory ID",n.scene,function(v)patch({scene=v})end) end
-    field("Result variable",n.resultVar,function(v)patch({resultVar=v})end)
+    if not n.discardResult then field("Result variable",n.resultVar,function(v)patch({resultVar=v})end) end
   end
   if n.next then target("Next","next") end
   if n.kind=="say" or n.kind=="end" then
@@ -384,7 +384,10 @@ function Shell:_storyInspector(button,id,n,d)
   end
   button("Novel theme",function()self.storyMode="theme";self.storyPicker=nil;self.themeOffset=0 end)
   if n.kind=="say" or n.kind=="choice" or n.kind=="end" then
-    button(n.activity and "Edit optional activity" or "+ Optional activity",function()
+    local activityGame=n.activity and d.games[n.activity.game]
+    if type(activityGame)=="table" and activityGame.cinematic then
+      button("Editar animação opcional",function()self:_pickSceneAnimation(id)end)
+    else button(n.activity and "Edit optional activity" or "+ Optional activity",function()
       local previous=n.activity and d.games[n.activity.game]
       self:_prompt("2D scene ID",type(previous)=="table" and previous.scene or "",function(scene)
         self:_prompt("Button label",n.activity and n.activity.label or "Play",function(label)
@@ -395,7 +398,7 @@ function Shell:_storyInspector(button,id,n,d)
           end)
         end)
       end)
-    end)
+    end) end
     if n.activity then
       button("Draw hotspot",function()
         self.storyMode="stage";self.storyPicker=nil;self.regionMode={doc=self.c:document(),revision=self.c:document().revision,node=id}

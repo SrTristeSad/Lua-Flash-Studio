@@ -39,8 +39,12 @@ local function newHost(self)
         local game={player=child}
         function game:update(dt)
           child:update(dt)
-          local value=child.scene.logic.variables[spec.result]
-          if value~=nil then context.finish(value) end
+          if spec.cinematic then
+            if child.cinematicTime>=child.cinematic.duration then context.finish(true) end
+          else
+            local value=child.scene.logic.variables[spec.result]
+            if value~=nil then context.finish(value) end
+          end
         end
         function game:draw() child:draw() end
         function game:resize(w,h) child:resize(w,h) end

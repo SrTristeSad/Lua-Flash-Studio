@@ -45,6 +45,23 @@ function E.install(Shell)
   end
   function Shell:_pickSceneAnimation(id)
     local d=self.c:definition();local n=d.story.nodes[id];local items={}
+    for _,name in ipairs(sorted(d.cinematics)) do local key=name;local c=d.cinematics[key]
+      items[#items+1]={title=key,sub=string.format("Cena cinematográfica · %.2fs",c.duration),fn=function()
+        local modes={}
+        if n.kind=="say" or n.kind=="end" then
+          modes[#modes+1]={title="Executar na sequência",sub="Reproduzir e continuar automaticamente",fn=function()
+            if self.c:command("insertCinematic",id,key) then
+              if n.kind=="say" then self.c:select("node",self.c:definition().story.nodes[id].next) end
+              self.storyMode="links"
+            end
+          end}
+        end
+        modes[#modes+1]={title="Atividade opcional",sub="Abre por botão e retorna à mesma cena",fn=function()
+          self:_prompt("Nome do botão","Ver animação",function(label)self.c:command("setCinematicActivity",id,key,label)end)
+        end}
+        self:_choose("Como usar a animação?",modes)
+      end}
+    end
     for _,name in ipairs(sorted(d.animations)) do local a=d.animations[name];local key=name
       items[#items+1]={title=key,sub="Animação de sprites",asset=a.asset,fn=function()
         local clips={}
@@ -111,7 +128,7 @@ function E.install(Shell)
         self:_dialogueForm(id,true)
       end},
       {title="Escolhas",sub="Criar duas rotas ou editar opções",fn=function()self:_addSceneChoices(id,n)end},
-      {title="Animação",sub="Usar animação de sprites já criada",fn=function()self:_pickSceneAnimation(id)end},
+      {title="Animação",sub="Executar cena cinematográfica ou animar sprite",fn=function()self:_pickSceneAnimation(id)end},
       {title="Jogo 2D",sub="Inserir ou abrir como atividade opcional",fn=function()self:_pickSceneGame(id)end},
       {title="Áudio",sub="Música, voz ou efeito sonoro",fn=function()
         local channels={}

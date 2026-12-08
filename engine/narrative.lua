@@ -74,7 +74,9 @@ function Narrative.new(nodes,start,variables)
       -- The return destination is determined by the active call frame.
     elseif n.kind=="minigame" then
       assert(type(n.scene)=="string" and n.scene~="")
-      assert(type(n.resultVar)=="string" and n.resultVar~="")
+      assert(n.discardResult==nil or type(n.discardResult)=="boolean","invalid discard result flag")
+      if n.discardResult then assert(n.resultVar==nil and n.resultScope==nil,"discarded result has no destination")
+      else assert(type(n.resultVar)=="string" and n.resultVar~="") end
       validateScope(n.resultScope);target(nodes,n.next)
     elseif n.kind~="end" then error("unsupported narrative node: "..tostring(n.kind)) end
   end
@@ -138,7 +140,7 @@ end
 function Narrative:finishMinigame(result)
   local n=self:node()
   if n.kind~="minigame" or not scalar(result) then return false end
-  self:_scope(n.resultScope)[n.resultVar]=result
+  if not n.discardResult then self:_scope(n.resultScope)[n.resultVar]=result end
   self:_move(n.next)
   return true
 end

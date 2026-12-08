@@ -191,11 +191,16 @@ function Project:story()
   for _,n in pairs(d.nodes) do
     assert(type(n)=="table","invalid node")
     if n.view then validateView(n.view,catalog) end
-    if n.kind=="minigame" then assert(self.manifest.games[n.scene],"undeclared game") end
+    if n.kind=="minigame" then
+      local game=assert(self.manifest.games[n.scene],"undeclared game")
+      local cinematic=type(game)=="table" and game.cinematic==true
+      assert((n.discardResult==true)==cinematic,"cinematic result policy mismatch")
+    end
     if n.activity then
       assert(n.kind=="say" or n.kind=="choice" or n.kind=="end","activity requires visible node")
       local a=n.activity;fields(a,{game=true,label=true,resultVar=true,region=true})
-      assert(self.manifest.games[id(a.game)],"undeclared activity")
+      local game=assert(self.manifest.games[id(a.game)],"undeclared activity")
+      if type(game)=="table" and game.cinematic then assert(a.resultVar==nil,"cinematic activity has no result variable") end
       assert(type(a.label)=="string" and #a.label>0 and #a.label<=128,"invalid activity label")
       require("engine.text").validate(a.label)
       if a.resultVar then id(a.resultVar) end
@@ -250,11 +255,17 @@ function Project.new(definition)
   end
   for _,v in pairs(dict(d.games,128)) do
     if v~=true then
-      fields(v,{scene=true,result=true})
+      fields(v,{scene=true,result=true,cinematic=true})
       assert(d.scenes[id(v.scene)],"unknown game scene")
-      assert(not (d.cinematics and d.cinematics[v.scene]),"cinematic scene is not a game")
-      assert(type(v.result)=="string" and #v.result<=96 and v.result:match("^[A-Za-z0-9_.:%-]+$"),"invalid game result variable")
-      assert(d.scenes[v.scene].logic,"scene game requires logic")
+      boolean(v.cinematic)
+      if v.cinematic then
+        assert(d.cinematics and d.cinematics[v.scene],"unknown cinematic scene")
+        assert(v.result==nil,"cinematic completion is automatic")
+      else
+        assert(not (d.cinematics and d.cinematics[v.scene]),"cinematic scene is not a game")
+        assert(type(v.result)=="string" and #v.result<=96 and v.result:match("^[A-Za-z0-9_.:%-]+$"),"invalid game result variable")
+        assert(d.scenes[v.scene].logic,"scene game requires logic")
+      end
     end
   end
   for name in pairs(dict(d.scenes,128)) do self:scene(name) end

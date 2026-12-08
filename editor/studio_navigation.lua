@@ -113,7 +113,9 @@ function Nav.install(Shell)
       end
       for _,id in ipairs(ids) do local name=id;local n=d.story.nodes[name]
         local bg=n.view and n.view.background and d.catalog and d.catalog.backgrounds and d.catalog.backgrounds[n.view.background]
-        rows[#rows+1]={title=name,sub=(kinds[n.kind] or n.kind)..(n.text and " · "..n.text:gsub("\n"," ") or ""),asset=bg and bg.asset,open=function()self:_openItem("node",name)end,tag="Cena"}
+        local game=n.kind=="minigame" and d.games[n.scene]
+        local label=type(game)=="table" and game.cinematic and ("Animação · "..game.scene) or kinds[n.kind] or n.kind
+        rows[#rows+1]={title=name,sub=label..(n.text and " · "..n.text:gsub("\n"," ") or ""),asset=bg and bg.asset,open=function()self:_openItem("node",name)end,tag="Cena"}
       end
       if #ids==0 then rows[#rows+1]={title="Nenhuma cena",sub="Crie uma cena abaixo."}end
       section("CENAS DE ANIMAÇÃO")

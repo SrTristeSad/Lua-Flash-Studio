@@ -25,4 +25,6 @@ Goal: a creator can author a visual novel and call reusable 2D scenes and cinema
 
 - 0.22: step 2 shared visual scene workspace for cinematics; optional validated cinematic metadata in main, old projects supported. Sprite clips stay separate; cinematic scenes exclude game logic/physics/maps. Static preview only; no timed playback or VN cinematic call yet. CI 47963387949 passed.
 
-- 0.23: first transform timeline (step 3): bounded per-node keys, linear/step sampling, duration and time, dock with property rows, key insertion/removal, standalone playback and preview. Sprite clip timing, audio/camera/opacity tracks, nested cinematic playback and VN calls remain pending. CI pending.
+- 0.23: first transform timeline (step 3): bounded per-node keys, linear/step sampling, duration and time, dock with property rows, key insertion/removal, standalone playback and preview. Sprite clip timing, audio/camera/opacity tracks, nested cinematic playback and VN calls remain pending. CI 47963817141 passed.
+
+- 0.24: step 4 sequential and optional cinematic calls using independent scene host; automatic completion at duration without writing story variables. Existing gameplay calls remain supported. No arbitrary node embedding in VN or nested cinematic timelines yet; game-to-story call/return remains step 5. CI pending.

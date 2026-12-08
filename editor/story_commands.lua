@@ -302,6 +302,39 @@ function S.insertSceneGame(doc,name,sceneName,result)
     end
   end)
 end
+-- A cinematic uses the independent scene host and finishes at timeline duration.
+local function cinematicGame(d,name)
+  assert(d.cinematics and d.cinematics[id(name)],"unknown cinematic scene")
+  local best
+  for key,v in pairs(d.games) do
+    if type(v)=="table" and v.cinematic==true and v.scene==name and (not best or key<best) then best=key end
+  end
+  if best then return best end
+  local key=fresh(d.games,"cinematic")
+  d.games[key]={scene=name,cinematic=true}
+  return key
+end
+function S.insertCinematic(doc,name,sceneName)
+  return doc:edit("Insert cinematic scene",function(d)
+    local n=node(d,name);assert(n.kind=="say" or n.kind=="end","select a dialogue or ending")
+    local game=cinematicGame(d,sceneName);local nodes=d.story.nodes
+    if n.kind=="say" then
+      local nextId=fresh(nodes,"cinematic")
+      nodes[nextId]={kind="minigame",scene=game,discardResult=true,next=n.next}
+      n.next=nextId
+    else
+      local ending=fresh(nodes,"end");nodes[ending]=copy(n)
+      nodes[name]={kind="minigame",scene=game,discardResult=true,next=ending}
+    end
+  end)
+end
+function S.setCinematicActivity(doc,name,sceneName,label)
+  return doc:edit("Optional cinematic scene",function(d)
+    local n=node(d,name);visible(n)
+    local region=n.activity and n.activity.region
+    n.activity={game=cinematicGame(d,sceneName),label=label,region=region}
+  end)
+end
 -- Optional activity is a button on a visible node, not a narrative transition.
 function S.setSceneActivity(doc,name,sceneName,label,finishVar,resultVar)
   return doc:edit("Optional 2D activity",function(d)
