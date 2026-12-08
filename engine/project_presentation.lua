@@ -25,7 +25,8 @@ local function array(t,max)
 end
 function P.settings(d)
   d=d or {}
-  fields(d,{theme=true,translations=true,language=true,fallback=true})
+  fields(d,{theme=true,translations=true,language=true,fallback=true,menu=true})
+  assert(d.menu==nil or type(d.menu)=="boolean","invalid main menu setting")
   if d.theme then fields(d.theme,{panel=true,text=true,speaker=true,button=true,radius=true,speed=true}) end
   Theme.new(d.theme)
   if d.translations then

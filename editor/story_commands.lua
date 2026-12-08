@@ -327,4 +327,10 @@ function S.setActivityRegion(doc,name,region)
     a.region=region and copy(region) or nil
   end)
 end
+function S.setMainMenu(doc,enabled)
+  return doc:edit("Main menu",function(d)
+    assert(type(enabled)=="boolean" and d.story,"story required")
+    d.presentation=d.presentation or {};d.presentation.menu=enabled
+  end)
+end
 return S

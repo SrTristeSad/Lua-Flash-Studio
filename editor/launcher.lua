@@ -15,7 +15,7 @@ function Launcher.install()
     local list=store:list()
     if #list>0 then c:open(list[1]) else c.status="Create a new project or open an existing ID" end
   end
-  love.window.setTitle("Lua-Flash Studio | Editor 0.15")
+  love.window.setTitle("Lua-Flash Studio | Editor 0.16")
   local w,h=love.graphics.getDimensions()
   local shell=Shell.new(c,{graphics=love.graphics,font=love.graphics.newFont(12),width=w,height=h,
     physics=love.physics,audio=love.audio,getClipboard=love.system.getClipboardText,setClipboard=love.system.setClipboardText,mediaAdapter=function(storage)return MediaLove.adapter(love,assert(storage.createExclusive))end,factories={challenge=Platform.new},quit=function()love.event.quit()end})
@@ -33,7 +33,7 @@ function Launcher.install()
   for _,name in ipairs({"keyreleased","gamepadpressed","gamepadreleased","gamepadaxis","joystickremoved","focus"}) do
     local event=name;love[event]=function(...)
       if shell.closed then return end
-      if event=="focus" and not (...) then shell.drag=nil;shell.pan=nil end
+      if event=="focus" and not (...) then shell.drag=nil;shell.pan=nil;shell.mapStroke=nil;shell.mapPan=nil end
       if c.preview.player then c.preview.player:dispatch(event,...) end
     end
   end

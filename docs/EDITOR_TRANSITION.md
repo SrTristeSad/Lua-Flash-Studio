@@ -63,3 +63,6 @@ Story > Inspector > Optional activity: botão em nó visível, F2 ou clique abre
 
 ## Editor 0.15 — hotspots e histórico
 No nó com atividade: Draw hotspot permite arrastar retângulo sobre o palco; coordenadas normalizadas, rótulo opcionalmente oculto e retorno ao botão fixo. Uma atividade por nó, retângulo simples, botão History tem prioridade em caso de sobreposição; F2 permanece acessível. Histórico F3 ou History, navegação por entrada/página, leitura de falas e escolhas (até 200 transições), suspende atualização narrativa sem modificar estado; áudio continua. Não é rollback. CI 0.14 aprovado 47952899477; CI 0.15 pendente.
+
+## Editor 0.16 — menu e tilemaps
+Novel theme > Main menu ON/OFF: menu inicial opcional com título, New game, Continue (slot 1), sem avanço de história antes de iniciar. Test here ignora menu. Scene > Inspector > Tilemap editor: cria/associa mapa de atlas, camadas, pintura/borracha com undo por pincelada, seleção de frame, pan, sólido e colisão gerada; palco 2D renderiza mapa. Grade ortogonal finita, sem redimensionar/reordenar camadas ou tiles animados; menu sem fundo personalizado ou galeria. CI 0.15 aprovado 47954259832; CI 0.16 pendente.

@@ -366,6 +366,67 @@ function C.removeTouchControl(doc,sceneId,action)
     error("unknown touch control")
   end)
 end
+local function mapLayer(map,name)
+  for i,l in ipairs(map.layers) do if l.name==name then return l,i end end
+  error("unknown map layer")
+end
+function C.createSceneMap(doc,sceneId,name,atlas,w,h,size)
+  return doc:edit("Create tilemap",function(d)
+    local s=scene(d,sceneId);vacant(d.maps,name);record(d.assets,atlas)
+    d.maps[name]={atlas=atlas,width=w,height=h,size=size,layers={{name="ground",tiles={}}}}
+    s.config=s.config or {};s.config.map=name;s.config.mapColliders=nil
+  end)
+end
+function C.assignSceneMap(doc,sceneId,name)
+  return doc:edit("Assign tilemap",function(d)
+    local s=scene(d,sceneId);record(d.maps,name);s.config=s.config or {}
+    if s.config.map~=name then s.config.map=name;s.config.mapColliders=nil end
+  end)
+end
+function C.addMapLayer(doc,name,layer)
+  return doc:edit("Add map layer",function(d)
+    local m=record(d.maps,name);id(layer)
+    for _,v in ipairs(m.layers) do assert(v.name~=layer,"layer already exists") end
+    m.layers[#m.layers+1]={name=layer,tiles={}}
+  end)
+end
+function C.patchMapLayer(doc,name,layer,values)
+  return doc:edit("Map layer properties",function(d)
+    local l=mapLayer(record(d.maps,name),layer)
+    for k,v in pairs(values) do
+      assert(k=="visible" or k=="solid" or k=="parallax","invalid layer property")
+      l[k]=v
+    end
+  end)
+end
+function C.setMapCollider(doc,sceneId,layer,enabled)
+  return doc:edit("Tile collision layer",function(d)
+    local s=scene(d,sceneId);local cfg=assert(s.config,"no scene config")
+    local l=mapLayer(record(d.maps,cfg.map),layer)
+    assert(type(enabled)=="boolean")
+    local list=cfg.mapColliders or {};local out={}
+    for _,v in ipairs(list) do if v~=layer then out[#out+1]=v end end
+    if enabled then assert(l.solid,"mark layer solid first");out[#out+1]=layer;cfg.physics=cfg.physics or {} end
+    cfg.mapColliders=out
+  end)
+end
+function C.paintMap(doc,name,layer,cells,frameLimit)
+  return doc:edit("Paint tile stroke",function(d)
+    local m=record(d.maps,name);local l=mapLayer(m,layer)
+    assert(type(frameLimit)=="number" and frameLimit%1==0 and frameLimit>=1 and frameLimit<=65535,"invalid atlas size")
+    assert(type(cells)=="table" and #cells<=16384,"stroke limit")
+    local values={}
+    for _,v in ipairs(l.tiles or {}) do values[(v[2]-1)*m.width+v[1]]=v end
+    for _,v in ipairs(cells) do
+      local x,y,f=v[1],v[2],v[3]
+      assert(x%1==0 and y%1==0 and x>=1 and x<=m.width and y>=1 and y<=m.height,"tile outside map")
+      assert(f%1==0 and f>=0 and f<=frameLimit,"tile outside atlas")
+      local k=(y-1)*m.width+x;values[k]=f~=0 and {x,y,f} or nil
+    end
+    local keys={};for k in pairs(values) do keys[#keys+1]=k end;table.sort(keys)
+    l.tiles={};for _,k in ipairs(keys) do l.tiles[#l.tiles+1]=values[k] end
+  end)
+end
 for k,v in pairs(require("editor.story_commands")) do
   if k~="storyLinks" and k~="scalar" and k~="formatScalar" then assert(not C[k]);C[k]=v end
 end

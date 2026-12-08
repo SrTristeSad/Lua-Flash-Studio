@@ -13,6 +13,7 @@ local Buffer=require("editor.text_buffer")
 local Data=require("engine.game_data")
 local Theme=require("engine.novel_theme")
 local Region=require("engine.activity_region")
+local Brush=require("editor.map_brush")
 local Shell={}
 Shell.__index=Shell
 local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
@@ -25,7 +26,7 @@ function Shell.new(controller,options)
 end
 function Shell:resize(w,h)
   if self.closed then return end
-  self.width=w;self.height=h;self.drag=nil;self.pan=nil;self.hits={};self.storyDrag=nil;self.regionDrag=nil
+  self.width=w;self.height=h;self.drag=nil;self.pan=nil;self.hits={};self.storyDrag=nil;self.regionDrag=nil;self.mapStroke=nil;self.mapPan=nil
   if self.c.preview.player then self.c.preview.player:resize(w,h) end
 end
 function Shell:_fill(r,color)
@@ -43,7 +44,7 @@ function Shell:_prompt(label,value,apply,multiline)
   self.modal=Buffer.new(tostring(value or ""),multiline and 65536 or 256)
   self.modal.label=label;self.modal.apply=apply;self.modal.multiline=multiline==true
 end
-function Shell:_setTab(tab) self.tab=tab;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
+function Shell:_setTab(tab) self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
     self.c:create(id,id,kind);self:_setTab(kind=="scene" and "scene" or "node")
@@ -75,7 +76,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.15  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.16  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -106,7 +107,7 @@ function Shell:_browser(r)
       end)
     end)
   end) end
-  local rowKind=self.tab=="event" and "scene" or self.tab
+  local rowKind=(self.tab=="event" or self.tab=="map") and "scene" or self.tab
   local rows=self.c:rows(rowKind)
   local top=r.y+(extra and 94 or 64)
   local count=math.max(0,math.floor((r.y+r.h-top)/24))
@@ -224,6 +225,7 @@ function Shell:_inspector(r)
     local physics=cfg.physics or {}
     number("Gravity X",physics.gravityX or 0,function(v)self.c:command("setGravity",s.id,v,physics.gravityY or 980)end)
     number("Gravity Y",physics.gravityY or 980,function(v)self.c:command("setGravity",s.id,physics.gravityX or 0,v)end)
+    button("Tilemap editor",function()self:_setTab("map")end)
     button("Events / logic",function()self:_setTab("event")end)
     button("Set as entry",function()self.c:command("setEntry","scene",s.id)end)
     button("Rename",function()self:_prompt("Scene ID",s.id,function(id)
@@ -823,6 +825,7 @@ function Shell:_themeView(r,d)
   for _,name in ipairs({"radius","speed"}) do local key=name
     items[#items+1]={label=key..": "..t[key],fn=function()self:_prompt(key,t[key],function(v)self.c:command("setNovelTheme",{[key]=assert(tonumber(v))})end)end}
   end
+  items[#items+1]={label=(d.presentation and d.presentation.menu) and "Main menu: ON" or "Main menu: OFF",fn=function()self.c:command("setMainMenu",not (d.presentation and d.presentation.menu))end}
   items[#items+1]={label="Reset theme",fn=function()self.c:command("resetNovelTheme")end}
   local count=math.max(1,math.floor((r.h-120)/30))
   self.themeOffset=math.max(0,math.min(self.themeOffset or 0,math.max(0,#items-count)))
@@ -949,11 +952,110 @@ function Shell:_storyView(r)
     if n.next then self.c:select("node",n.next) else self.storyMode="links" end
   end)
 end
+function Shell:_mapView(r)
+  local d=self.c:definition();local sceneId=self.c.sceneId;local s=d and d.scenes[sceneId]
+  self.mapGrid=nil
+  if not s then self:_text("Select a 2D scene.",r.x+8,r.y+8,"muted");return end
+  local cfg=s.config or {};local name=cfg.map;local m=name and d.maps[name]
+  local function newMap()
+    self:_prompt("Map ID","map",function(id)
+      self:_prompt("Atlas asset ID","",function(atlas)
+        self:_prompt("Width,height,tile size","20,12,32",function(v)
+          local w,h,size=v:match("^(%d+),%s*(%d+),%s*(%d+)$")
+          assert(w,"use width,height,size")
+          self.c:command("createSceneMap",sceneId,id,atlas,tonumber(w),tonumber(h),tonumber(size))
+        end)
+      end)
+    end)
+  end
+  local b=(r.w-16)/2
+  self:_button(rect(r.x+4,r.y+2,b,25),"+ Map",newMap)
+  self:_button(rect(r.x+8+b,r.y+2,b,25),"Use map",function()
+    self:_prompt("Existing map ID",name or "",function(v)self.c:command("assignSceneMap",sceneId,v)end)
+  end)
+  if not m then self:_text("Create a map from an imported atlas.",r.x+8,r.y+38,"muted");return end
+  local doc=self.c:document();local a=d.assets[m.atlas]
+  if self.mapDoc~=doc or self.mapName~=name or self.mapScene~=sceneId then
+    self.mapDoc=doc;self.mapName=name;self.mapScene=sceneId;self.mapLayer=1;self.mapFrame=1;self.mapCol=1;self.mapRow=1;self.mapStroke=nil
+  end
+  self.mapLayer=math.max(1,math.min(self.mapLayer,#m.layers))
+  local layer=m.layers[self.mapLayer]
+  local root=self.c.workspace.storage.root
+  local key=tostring(root)..":"..a.path..":"..a.frameWidth..":"..a.frameHeight
+  if self.mapResourceDoc~=doc or self.mapResourceKey~=key then
+    self.mapResourceDoc=doc;self.mapResourceKey=key;self.mapResources=Resources.new(Media.backends(self.g,nil,root))
+  end
+  local ok,atlas=pcall(self.mapResources.atlas,self.mapResources,a.path,a.frameWidth,a.frameHeight)
+  if not ok then self:_text("Atlas unavailable",r.x+8,r.y+40,"muted");return end
+  self.mapFrame=math.min(self.mapFrame,#atlas.frames)
+  local bw=(r.w-20)/3
+  self:_button(rect(r.x+4,r.y+32,bw,25),"Layer: "..layer.name,function()self.mapLayer=self.mapLayer%#m.layers+1 end)
+  self:_button(rect(r.x+8+bw,r.y+32,bw,25),"+ Layer",function()
+    self:_prompt("Layer ID","layer",function(v)if self.c:command("addMapLayer",name,v) then self.mapLayer=#m.layers+1 end end)
+  end)
+  self:_button(rect(r.x+12+2*bw,r.y+32,bw,25),layer.visible==false and "Hidden" or "Visible",function()
+    self.c:command("patchMapLayer",name,layer.name,{visible=layer.visible==false})
+  end)
+  local collider=false;for _,v in ipairs(cfg.mapColliders or {}) do if v==layer.name then collider=true end end
+  self:_button(rect(r.x+4,r.y+62,bw,25),layer.solid and "Solid" or "Decorative",function()
+    self.c:command("patchMapLayer",name,layer.name,{solid=not layer.solid})
+  end)
+  self:_button(rect(r.x+8+bw,r.y+62,bw,25),collider and "Collision ON" or "Collision OFF",function()
+    self.c:command("setMapCollider",sceneId,layer.name,not collider)
+  end)
+  self:_button(rect(r.x+12+2*bw,r.y+62,bw,25),"Frame: "..self.mapFrame,function()
+    self:_prompt("Atlas frame (0 = erase)",self.mapFrame,function(v)
+      local n=assert(tonumber(v));assert(n%1==0 and n>=0 and n<=#atlas.frames,"invalid frame");self.mapFrame=n
+    end)
+  end)
+  local g=self.g
+  local function image(frame,x,y,w,h)
+    local quad=atlas.frames[frame];if quad then g.setColor(1,1,1,1);g.draw(atlas.image,quad,x,y,0,w/atlas.width,h/atlas.height) end
+  end
+  local count=math.max(1,math.floor((r.w-12)/34))
+  local first=math.max(1,math.floor((math.max(1,self.mapFrame)-1)/count)*count+1)
+  for i=first,math.min(#atlas.frames,first+count-1) do
+    local frame=i;local rr=rect(r.x+6+(i-first)*34,r.y+92,32,32)
+    self:_fill(rr,frame==self.mapFrame and "selected" or "bar");image(i,rr.x+3,rr.y+3,26,26)
+    self.hits[#self.hits+1]={r=rr,fn=function()self.mapFrame=frame end}
+  end
+  local grid=rect(r.x+6,r.y+132,r.w-12,r.h-164)
+  if grid.h<24 then return end
+  local cell=24;local cols=math.max(1,math.floor(grid.w/cell));local rows=math.max(1,math.floor(grid.h/cell))
+  self.mapCol=math.max(1,math.min(math.max(1,m.width-cols+1),self.mapCol))
+  self.mapRow=math.max(1,math.min(math.max(1,m.height-rows+1),self.mapRow))
+  grid.w=math.min(cols,m.width-self.mapCol+1)*cell;grid.h=math.min(rows,m.height-self.mapRow+1)*cell
+  grid.col=self.mapCol;grid.row=self.mapRow;grid.size=cell
+  grid.doc=doc;grid.revision=doc.revision;grid.name=name;grid.layer=layer.name;grid.scene=sceneId
+  grid.mapW=m.width;grid.mapH=m.height;grid.frameLimit=#atlas.frames
+  self.mapGrid=grid
+  local stroke=self.mapStroke
+  if stroke and (stroke.doc~=doc or stroke.revision~=doc.revision or stroke.name~=name or stroke.layer~=layer.name) then self.mapStroke=nil;stroke=nil end
+  self:_fill(grid,"bg");g.setScissor(grid.x,grid.y,grid.w,grid.h)
+  for _,l in ipairs(m.layers) do
+    if l.visible~=false or l==layer then
+      for _,v in ipairs(l.tiles or {}) do
+        local x,y=v[1],v[2]
+        if x>=grid.col and y>=grid.row and x<grid.col+cols and y<grid.row+rows then
+          local key=(y-1)*m.width+x
+          if not (stroke and l==layer and stroke.brush.seen[key]~=nil) then image(v[3],grid.x+(x-grid.col)*cell,grid.y+(y-grid.row)*cell,cell,cell) end
+        end
+      end
+      if stroke and l==layer then for _,v in ipairs(stroke.brush.cells) do image(v[3],grid.x+(v[1]-grid.col)*cell,grid.y+(v[2]-grid.row)*cell,cell,cell) end end
+    end
+  end
+  g.setColor(.6,.7,.8,.2)
+  for x=grid.x,grid.x+grid.w,cell do g.line(x,grid.y,x,grid.y+grid.h) end
+  for y=grid.y,grid.y+grid.h,cell do g.line(grid.x,y,grid.x+grid.w,y) end
+  g.setScissor()
+  self:_text("Paint | middle-drag pan | frame 0 erases",r.x+6,r.y+r.h-24,"muted")
+end
 function Shell:_viewport(r)
   self:_fill(r,"stage")
   if self.tab=="node" then self.view=nil;self.markers={};self:_storyView(r);return end
   if self.tab=="animation" then self.view=nil;self.markers={};self:_timelineView(r);return end
   if self.tab=="event" then self.view=nil;self.markers={};self:_eventView(r);return end
+  if self.tab=="map" then self.view=nil;self.markers={};self:_mapView(r);return end
   local d=self.c:definition();local s=d and d.scenes[self.c.sceneId]
   self.view=nil;self.markers={}
   if not s then
@@ -1122,7 +1224,7 @@ function Shell:keypressed(key,ctrl,shift)
   elseif ctrl and key=="y" then return self.c:history(true)
   elseif key=="f6" then return self:_preview()
   elseif key=="f7" then return self:_preview(true)
-  elseif key=="escape" then self.regionMode=nil;self.regionDrag=nil;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil
+  elseif key=="escape" then self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil
   elseif key=="g" then self.tool="move"
   elseif key=="r" then self.tool="rotate"
   elseif key=="s" and not ctrl then self.tool="scale" end
@@ -1131,6 +1233,12 @@ function Shell:pointer(phase,x,y,button)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("pointer","mouse",button,phase,x,y,self.width,self.height) end
   local v=self.view
+  if button==3 and self.tab=="map" then
+    if phase=="down" and not self.modal and inside(self.mapGrid,x,y) then self.mapPan={x=x,y=y,col=self.mapCol,row=self.mapRow}
+    elseif phase=="move" and self.mapPan then self.mapCol=math.max(1,self.mapPan.col+math.floor((self.mapPan.x-x)/24));self.mapRow=math.max(1,self.mapPan.row+math.floor((self.mapPan.y-y)/24))
+    elseif phase=="up" then self.mapPan=nil end
+    return
+  end
   if button==3 and self.tab=="node" and self.storyMode=="graph" then
     if phase=="down" and inside(self.graphRect,x,y) and not self.modal then self.graphPan={x=x,y=y,px=self.graphX,py=self.graphY}
     elseif phase=="move" and self.graphPan then self.graphX,self.graphY=Graph.pan(self.graph,self.graphRect,self.graphPan.px+x*-1+self.graphPan.x,self.graphPan.py+y*-1+self.graphPan.y)
@@ -1146,6 +1254,14 @@ function Shell:pointer(phase,x,y,button)
   if button~=1 then return end
   if phase=="down" then
     for i=#self.hits,1,-1 do local hit=self.hits[i];if inside(hit.r,x,y) then hit.fn();return end end
+    if not self.modal and self.tab=="map" then
+      local grid=self.mapGrid;local cx,cy=Brush.cell(grid,x,y)
+      if cx then
+        self.mapStroke={doc=grid.doc,revision=grid.revision,name=grid.name,layer=grid.layer,scene=grid.scene,grid=grid,brush=Brush.new(self.mapFrame,grid.mapW,grid.mapH)}
+        Brush.add(self.mapStroke.brush,cx,cy)
+      end
+      return
+    end
     if not self.modal and self.tab=="node" and self.storyMode=="stage" and not self.storyPicker then
       local mode=self.regionMode
       if mode then
@@ -1174,6 +1290,13 @@ function Shell:pointer(phase,x,y,button)
         if d then d.revision=self.c:document().revision;d.doc=self.c:document();d.scene=self.c.sceneId;self.drag=d
         else self.c.status=err end
       else self.c.selection:clear() end
+    end
+  elseif self.mapStroke and (phase=="move" or phase=="up") then
+    local s=self.mapStroke;local cx,cy=Brush.cell(s.grid,x,y)
+    if cx then Brush.add(s.brush,cx,cy) else s.brush.lastX=nil;s.brush.lastY=nil end
+    if phase=="up" then
+      self.mapStroke=nil
+      if self.c:document()==s.doc and s.doc.revision==s.revision and self.c.sceneId==s.scene then self.c:command("paintMap",s.name,s.layer,s.brush.cells,s.grid.frameLimit) end
     end
   elseif self.regionDrag and phase=="move" then
     self.regionDrag.mx=x;self.regionDrag.my=y
@@ -1204,13 +1327,15 @@ end
 function Shell:wheel(y,x,mouseY)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
-  if self.modal or self.drag or self.pan then return end
+  if self.modal or self.drag or self.pan or self.mapStroke or self.mapPan then return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
     if self.storyMode=="theme" then self.themeOffset=math.max(0,(self.themeOffset or 0)-math.floor(y*3))
     elseif self.storyMode=="cast" then self.castOffset=math.max(0,(self.castOffset or 0)-math.floor(y*3))
     elseif self.storyPicker then self.storyPicker.offset=math.max(0,(self.storyPicker.offset or 0)-math.floor(y*3))
     elseif self.storyMode=="graph" and self.graph then self.graphX,self.graphY=Graph.pan(self.graph,self.graphRect,self.graphX,self.graphY-y*75)
     else self.storyOffset=math.max(0,(self.storyOffset or 0)-math.floor(y*3)) end
+  elseif self.tab=="map" and x and inside(self.mapGrid,x,mouseY) then
+    self.mapRow=math.max(1,self.mapRow-math.floor(y*3))
   elseif self.tab=="event" and x and inside(self.eventRect,x,mouseY) then
     self.eventOffset=math.max(0,(self.eventOffset or 0)-math.floor(y*3))
   elseif self.tab=="animation" and x and inside(self.timelineRect,x,mouseY) then

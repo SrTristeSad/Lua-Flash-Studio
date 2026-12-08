@@ -16,10 +16,12 @@ function View:draw(controller,g,v,w,h,gesture)
     self.doc=doc;self.revision=doc.revision;self.sceneId=controller.sceneId;self.root=root
     local backend=Media.backends(g,nil,root)
     -- Clear stale scene and resources even if a new scene fails to build.
-    self.scene=nil;self.renderer=nil
+    self.scene=nil;self.renderer=nil;self.map=nil;self.atlas=nil
     local project=Project.decode(doc:encode())
     self.scene=project:scene(controller.sceneId)
     self.renderer=Renderer.new(g,Resources.new(backend))
+    local cfg=project:sceneConfig(controller.sceneId)
+    if cfg.map then local m,a=project:map(cfg.map);self.map=m;self.atlas=self.renderer.resources:atlas(a.path,a.frameWidth,a.frameHeight) end
   end
   if not self.renderer then return end
   local clip=v.clip or v
@@ -27,6 +29,14 @@ function View:draw(controller,g,v,w,h,gesture)
   camera.x=(clip.x+clip.w/2-v.x)/v.scale
   camera.y=(clip.y+clip.h/2-v.y)/v.scale
   function camera:viewport() return clip.x,clip.y,v.scale end
+  if self.map then
+    g.push("all")
+    local ok,err=pcall(function()
+      g.setScissor(clip.x,clip.y,clip.w,clip.h);g.setColor(1,1,1,1)
+      camera:apply(g,clip.w,clip.h);self.map:drawAtlas(g,camera,self.atlas)
+    end)
+    g.pop();if not ok then error(err,0) end
+  end
   local object=gesture and gesture.values and self.scene.objects[gesture.id]
   local t=object and object.components.transform
   local original={}

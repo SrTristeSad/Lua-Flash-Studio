@@ -61,7 +61,7 @@ Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/n
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
 
-## Editor 0.15 — hotspots e histórico
+## Editor 0.16 — menu e tilemaps
 
 Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Interface gráfica provisória; o núcleo validado permanece na branch core-1.0-rc1.
 
@@ -94,3 +94,5 @@ Story > Inspector > Novel theme personaliza cores, raio, velocidade; Transition 
 Optional activity: abre minijogo por botão ou F2 sem avançar história. Back/Escape cancela; conclusão registra resultado apenas se configurado. Test here (F7) testa nó/cena selecionados em snapshot independente, sem simular história anterior.
 
 Draw hotspot no Inspector: posicione a atividade sobre um objeto do cenário, com rótulo opcional. History/F3 mostra falas e escolhas anteriores em modo de consulta; Escape fecha. Não altera decisões.
+
+Novel theme > Main menu ativa tela inicial New game/Continue (slot 1). Scene > Tilemap editor cria mapa com atlas, camadas, pintura, borracha (frame 0), colisores e pan com botão do meio. Test here ignora menu.

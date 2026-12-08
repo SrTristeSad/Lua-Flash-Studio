@@ -83,7 +83,7 @@ end
 function Player:setLanguage(language)
   assert(self.locale and not self.closed,"localization unavailable")
   self.locale:setLanguage(language)
-  if self.kind=="story" and not self.host.active then self:_sync(true) elseif self.activity then self.activity.resized=true end
+  if self.kind=="story" and not self.host.active and not self.mainMenu then self:_sync(true) elseif self.activity then self.activity.resized=true end
 end
 function Player:_sync(immediate)
   local n=self.story:node()
@@ -139,7 +139,9 @@ function Player.new(project,options)
     if backend then self.audio=Audio.new(project:audioFactory(backend)) end
     initStory(self,entry,newHost(self))
     if options.filesystem then self.slots=Slots.new(scoped(options.filesystem,project.manifest.id),project.manifest.id,options.slotCount or 3) end
-    local ok,err=pcall(self._settle,self,true)
+    self.mainMenu=presentation.menu==true and not options.storyStart and not options.skipMenu
+    local ok,err=true,nil
+    if not self.mainMenu then ok,err=pcall(self._settle,self,true) end
     if not ok then pcall(self.host.close,self.host);pcall(self.stage.setView,self.stage,{},true);if self.audio then self.audio:stopAll() end;error(err,0) end
   else
     self.scene=entry
@@ -172,11 +174,12 @@ function Player:resize(w,h,font)
   if self.kind=="story" then
     self.camera=Camera.new(w,h);self.stage:resize(w,h)
     self.layout=Dialogue.layout(w,h,self.font:getHeight())
-    if self.host.active then if self.activity then self.activity.resized=true end;self.host:dispatch("resize",w,h) else self:_sync(true) end
+    if self.host.active then if self.activity then self.activity.resized=true end;self.host:dispatch("resize",w,h) elseif not self.mainMenu then self:_sync(true) end
   end
 end
 -- Optional activity suspends the current dialogue and does not traverse a story link.
 function Player:openActivity()
+  if self.mainMenu then return false,"start the story first" end
   if self.closed or self.kind~="story" or self.host.active or self.historyView then return false,"activity unavailable" end
   local a=self.story:node().activity
   if not a then return false,"no activity here" end
@@ -236,7 +239,8 @@ function Player:_activityButton(label)
 end
 -- History is read-only, independent of rollback and save state.
 function Player:openHistory()
-  if self.closed or self.kind~="story" or self.host.active or self.historyView then return false end
+  if self.mainMenu then return false end
+  if self.closed or self.kind~="story" or self.host.active or self.historyView or self.mainMenu then return false end
   self.historyView={entries=self.playback:history(self.story,self.locale),page=1}
   self.historyView.index=math.max(1,#self.historyView.entries)
   return true
@@ -283,19 +287,19 @@ function Player:_drawHistory()
   g.printf("Close (Esc / F3)",8,math.max(0,self.height-24),math.max(1,self.width-16),"center")
 end
 function Player:advance()
-  if self.closed or self.kind~="story" or self.host.active or self.historyView then return false end
+  if self.closed or self.kind~="story" or self.host.active or self.historyView or self.mainMenu then return false end
   if self.playback:advance(self.story,self.dialogue) then self:_settle(false);return true end
   return false
 end
 function Player:choose(index)
-  if self.closed or self.kind~="story" or self.host.active or self.historyView then return false end
+  if self.closed or self.kind~="story" or self.host.active or self.historyView or self.mainMenu then return false end
   if self.story:choose(index) then self:_settle(false);return true end
   return false
 end
 function Player:update(dt)
   assert(not self.closed and type(dt)=="number" and dt>=0 and dt<math.huge)
   if self.kind=="scene" then self.scene:update(dt);if self.hud then self.hud:sync() end;return end
-  if self.historyView then return end
+  if self.historyView or self.mainMenu then return end
   if self.host.active then
     self.host:update(dt)
     if self.activity then
@@ -345,6 +349,35 @@ function Player:_choices()
   self.choicePage=math.max(1,math.min(#pages,self.choicePage))
   return pages[self.choicePage],#pages
 end
+function Player:startStory()
+  if self.closed or not self.mainMenu then return false end
+  self.mainMenu=false
+  local ok,err=pcall(self._settle,self,true)
+  if not ok then
+    pcall(self.host.close,self.host);pcall(self.stage.setView,self.stage,{},true)
+    if self.audio then pcall(self.audio.stopAll,self.audio) end
+    initStory(self,self.project:story(),newHost(self))
+    self.audioRevision=nil;self.musicDirective=nil
+    self.mainMenu=true;self.menuStatus=tostring(err);return false,self.menuStatus
+  end
+  return true
+end
+function Player:_menuButtons()
+  local w=math.min(300,math.max(1,self.width-24));local h=math.min(48,math.max(1,self.height/7))
+  local x=(self.width-w)/2;local y=self.height*.48
+  return {start={x=x,y=y,w=w,h=h},load={x=x,y=y+h+10,w=w,h=h}}
+end
+function Player:_drawMenu()
+  local g=self.g;g.setColor(self.theme.panel);g.rectangle("fill",0,0,self.width,self.height)
+  g.setColor(self.theme.speaker);g.printf(self.project.manifest.title,12,self.height*.22,math.max(1,self.width-24),"center")
+  local buttons=self:_menuButtons()
+  for _,key in ipairs({"start","load"}) do
+    local r=buttons[key]
+    g.setColor(self.theme.button);g.rectangle("fill",r.x,r.y,r.w,r.h,self.theme.radius,self.theme.radius)
+    g.setColor(self.theme.text);g.printf(key=="start" and "New game" or "Continue",r.x+2,r.y+math.max(0,(r.h-self.font:getHeight())/2),math.max(1,r.w-4),"center")
+  end
+  if self.menuStatus then g.setColor(self.theme.text);g.printf(self.menuStatus,8,self.height*.84,math.max(1,self.width-16),"center") end
+end
 function Player:draw()
   assert(not self.closed)
   local g,w,h=self.g,self.width,self.height
@@ -368,6 +401,7 @@ function Player:draw()
       if self.hud then self.hud.ui:draw(g) end
       return
     end
+    if self.mainMenu then self:_drawMenu();return end
     if self.host.active then self.host:draw(g,w,h);if self.activity then self:_activityButton("Back / Esc") end;return end
     if self.historyView then self:_drawHistory();return end
     self.renderer:draw(self.stage.scene,self.camera,w,h)
@@ -399,6 +433,15 @@ end
 function Player:dispatch(event,...)
   assert(not self.closed)
   local a,b,c,d,e=...
+  if self.mainMenu then
+    local buttons=self:_menuButtons()
+    if (event=="keypressed" and a=="return") or (event=="pointer" and c=="down" and Region.hit(buttons.start,d,e)) then return self:startStory() end
+    if (event=="keypressed" and a=="f9") or (event=="pointer" and c=="down" and Region.hit(buttons.load,d,e)) then
+      if not self.slots then self.menuStatus="No save storage";return false end
+      local ok,err=self:load(1);if not ok then self.menuStatus=tostring(err or "No saved game") end;return ok,err
+    end
+    return true
+  end
   if self.historyView then
     if event=="keypressed" then
       if a=="escape" or a=="f3" then return self:closeHistory()
@@ -488,6 +531,7 @@ end
 function Player:save(index)
   assert(not self.closed and self.slots,"story saves unavailable")
   if self.activity then return false,"finish or cancel optional activity before saving" end
+  if self.mainMenu then return false,"start the story first" end
   local success,ok,reason=pcall(function()
     local raw=self.host.active and self.host:checkpoint() or nil
     return self.slots:write(index,self.story,raw,{music=self.musicDirective or false},function(d) return self:_validatePresentation(d) end)
@@ -550,6 +594,7 @@ function Player:load(index)
   attempt(oldHost.close,oldHost)
   attempt(oldStage.setView,oldStage,{},true)
   if oldAudio then attempt(oldAudio.stopAll,oldAudio) end
+  self.mainMenu=false;self.menuStatus=nil
   return true,backup,warning
 end
 function Player:close()
