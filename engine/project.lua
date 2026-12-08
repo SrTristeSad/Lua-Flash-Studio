@@ -2,6 +2,7 @@
 local Data=require("engine.game_data")
 local Scene=require("engine.scene")
 local Composition=require("engine.composition")
+local Cinematic=require("engine.cinematic_timeline")
 local Tilemap=require("engine.tilemap")
 local Narrative=require("engine.narrative")
 local Animation=require("engine.sprite_animation")
@@ -240,8 +241,8 @@ function Project.new(definition)
   -- Cinematic scenes share the scene dictionary but cannot contain gameplay state.
   -- Optional metadata keeps pre-cinematic projects readable and unchanged.
   for name,c in pairs(dict(d.cinematics or {},128)) do
-    fields(c,{duration=true});num(c.duration,.1,3600)
     local s=assert(d.scenes[name],"unknown cinematic scene")
+    Cinematic.validate(c,s)
     assert(not s.logic,"cinematic scene cannot contain game logic")
     for k in pairs(s.config or {}) do
       assert(k=="width" or k=="height","cinematic scene cannot contain gameplay configuration")

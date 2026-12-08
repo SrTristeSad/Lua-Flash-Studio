@@ -23,4 +23,6 @@ Goal: a creator can author a visual novel and call reusable 2D scenes and cinema
 - 0.20: prior focused 2D workspace; CI passed.
 - 0.21: step 1 node hierarchy/presets/inspector, tests added. CI 47963061862 passed.
 
-- 0.22: step 2 shared visual scene workspace for cinematics; optional validated cinematic metadata in main, old projects supported. Sprite clips stay separate; cinematic scenes exclude game logic/physics/maps. Static preview only; no timed playback or VN cinematic call yet. CI pending; steps 3–8 pending.
+- 0.22: step 2 shared visual scene workspace for cinematics; optional validated cinematic metadata in main, old projects supported. Sprite clips stay separate; cinematic scenes exclude game logic/physics/maps. Static preview only; no timed playback or VN cinematic call yet. CI 47963387949 passed.
+
+- 0.23: first transform timeline (step 3): bounded per-node keys, linear/step sampling, duration and time, dock with property rows, key insertion/removal, standalone playback and preview. Sprite clip timing, audio/camera/opacity tracks, nested cinematic playback and VN calls remain pending. CI pending.

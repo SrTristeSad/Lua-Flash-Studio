@@ -10,13 +10,13 @@ local Tools=require("editor.stage_tools")
 local View={}
 View.__index=View
 function View.new() return setmetatable({},View) end
-function View:draw(controller,g,v,w,h,gesture)
+function View:draw(controller,g,v,w,h,gesture,pose)
   local doc=controller:document();local root=controller.workspace.storage.root
   if self.doc~=doc or self.revision~=doc.revision or self.sceneId~=controller.sceneId or self.root~=root then
     self.doc=doc;self.revision=doc.revision;self.sceneId=controller.sceneId;self.root=root
     local backend=Media.backends(g,nil,root)
     -- Clear stale scene and resources even if a new scene fails to build.
-    self.scene=nil;self.renderer=nil;self.map=nil;self.atlas=nil
+    self.scene=nil;self.renderer=nil;self.map=nil;self.atlas=nil;self.poseOriginal=nil
     local project=Project.decode(doc:encode())
     self.scene=project:scene(controller.sceneId)
     self.renderer=Renderer.new(g,Resources.new(backend))
@@ -24,6 +24,15 @@ function View:draw(controller,g,v,w,h,gesture)
     if cfg.map then local m,a=project:map(cfg.map);self.map=m;self.atlas=self.renderer.resources:atlas(a.path,a.frameWidth,a.frameHeight) end
   end
   if not self.renderer then return end
+  for id,values in pairs(self.poseOriginal or {}) do
+    local t=self.scene.objects[id].components.transform
+    for k,value in pairs(values) do t[k]=value end
+  end
+  self.poseOriginal={}
+  for id,values in pairs(pose or {}) do
+    local t=self.scene.objects[id].components.transform;local old={};self.poseOriginal[id]=old
+    for k,value in pairs(values) do old[k]=t[k];t[k]=value end
+  end
   local clip=v.clip or v
   local camera=Camera.new(clip.w/v.scale,clip.h/v.scale)
   camera.x=(clip.x+clip.w/2-v.x)/v.scale

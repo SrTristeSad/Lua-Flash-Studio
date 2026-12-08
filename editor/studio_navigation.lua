@@ -13,6 +13,8 @@ function Nav.install(Shell)
     self:_setTab(kind);self.advanced=kind=="scene"
     if kind=="node" then self.storyMode="stage" end
     self.c:select(kind,id,self.c.sceneId)
+    self.cinematicDock=kind=="scene" and self:_isCinematic() or false
+    self.cinematicEditor=nil
   end
   function Shell:_createProject()
     self:_prompt("Nome do projeto","Minha história",function(title)
@@ -74,7 +76,7 @@ function Nav.install(Shell)
     elseif self.tab=="asset" then
       items={{"História",function()self:goHome()end},{"Importar",function()self.c.status="Arraste PNG, JPG, OGG, WAV ou MP3 para a janela."end}}
     elseif self:_isCinematic() then
-      items={{"História",function()self:goHome()end},{"Nós",function()self:_enter2D("object")end,true},{"Propriedades",function()self.advanced=not self.advanced end,self.advanced},{"Testar palco",function()self:_preview(true)end},{"Sprites",function()self:_newAnimation()end}}
+      items={{"História",function()self:goHome()end},{"Nós",function()self:_enter2D("object")end,true},{"Propriedades",function()self.advanced=not self.advanced end,self.advanced},{"Testar animação",function()self:_preview(true)end},{"Timeline",function()self.cinematicDock=not self.cinematicDock;if self.cinematicEditor then self.cinematicEditor.playing=false end end,self.cinematicDock}}
     else
       items={{"História",function()self:goHome()end},{"Nós",function()self:_enter2D("object")end,self.tab=="object" or self.tab=="scene"},{"Mapas",function()self:_enter2D("map")end,self.tab=="map"},{"Eventos",function()self:_enter2D("event")end,self.tab=="event"},{"Propriedades",function()self.advanced=not self.advanced;if self.tab~="object" and self.c.sceneId then self.c:select("scene",self.c.sceneId)end end,self.advanced},{"Testar",function()self:_preview(true)end}}
     end

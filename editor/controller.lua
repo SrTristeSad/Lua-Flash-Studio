@@ -106,11 +106,15 @@ function Controller:selectedObject()
   local scene=d.scenes[s.scene]
   for _,o in ipairs(scene and scene.objects or {}) do if o.id==s.id then return o end end
 end
-function Controller:worldObjects(gesture)
+function Controller:worldObjects(gesture,pose)
   local d=self:definition();local s=d and d.scenes[self.sceneId]
   local out,byId={},{}
   for _,o in ipairs(s and s.objects or {}) do
     local t=o.transform or {}
+    if pose and pose[o.id] then
+      local copy={};for k,v in pairs(t) do copy[k]=v end
+      for k,v in pairs(pose[o.id]) do copy[k]=v end;t=copy
+    end
     if gesture and gesture.id==o.id and gesture.values then
       local copy={};for k,v in pairs(t) do copy[k]=v end
       for k,v in pairs(gesture.values) do copy[k]=v end;t=copy

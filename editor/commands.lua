@@ -43,6 +43,40 @@ function C.addCinematic(doc,name)
     d.cinematics=d.cinematics or {};d.cinematics[name]={duration=5}
   end)
 end
+function C.setCinematicDuration(doc,name,duration)
+  return doc:edit("Cinematic duration",function(d)
+    local c=record(d.cinematics or {},name);c.duration=duration
+  end)
+end
+function C.setCinematicKey(doc,name,node,property,time,value,step)
+  return doc:edit("Cinematic keyframe",function(d)
+    local c=record(d.cinematics or {},name);object(scene(d,name),node)
+    c.tracks=c.tracks or {};c.tracks[node]=c.tracks[node] or {}
+    local tracks=c.tracks[node];local keys=tracks[property] or {}
+    tracks[property]=keys
+    local key={time=time,value=value,step=step}
+    for i,k in ipairs(keys) do
+      if k.time==time then keys[i]=key;return end
+      if k.time>time then table.insert(keys,i,key);return end
+    end
+    keys[#keys+1]=key
+  end)
+end
+function C.removeCinematicKey(doc,name,node,property,time)
+  return doc:edit("Remove cinematic keyframe",function(d)
+    local c=record(d.cinematics or {},name)
+    local tracks=assert(c.tracks and c.tracks[node],"unknown cinematic node track")
+    local keys=assert(tracks[property],"unknown cinematic track")
+    for i,k in ipairs(keys) do if k.time==time then
+      table.remove(keys,i)
+      if #keys==0 then tracks[property]=nil end
+      if not next(tracks) then c.tracks[node]=nil end
+      if not next(c.tracks) then c.tracks=nil end
+      return
+    end end
+    error("no keyframe at this time")
+  end)
+end
 function C.duplicateScene(doc,source,name)
   return doc:edit("Duplicate scene",function(d)
     vacant(d.scenes,name);d.scenes[name]=copy(scene(d,source))
@@ -153,7 +187,11 @@ end
 function C.renameObject(doc,sceneId,old,new)
   return doc:edit("Rename object",function(d)
     local s=scene(d,sceneId);local o=object(s,old)
-    if old~=new then freeObject(s,new);o.id=new;rewriteObject(s,old,new) end
+    if old~=new then
+      freeObject(s,new);o.id=new;rewriteObject(s,old,new)
+      local c=d.cinematics and d.cinematics[sceneId]
+      if c and c.tracks and c.tracks[old] then c.tracks[new]=c.tracks[old];c.tracks[old]=nil end
+    end
   end)
 end
 -- Copy one object, including its body (if present), but not children,
@@ -181,6 +219,8 @@ function C.removeObject(doc,sceneId,name,subtree)
     -- Do not silently remove gameplay dependencies. Validation rejects
     -- dangling references in bodies, joints, collisions or logic.
     s.objects=kept
+    -- Reject deletion of animated nodes until their tracks are removed.
+    -- Manifest validation protects all existing timeline references.
   end)
 end
 local function visitAssets(d,fn)

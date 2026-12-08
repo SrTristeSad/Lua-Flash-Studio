@@ -76,7 +76,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.22  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.23  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -1071,10 +1071,11 @@ function Shell:_viewport(r)
   for y=math.max(0,math.ceil(y0/step)*step),math.min(h,y1),step do self.g.line(view.x,view.y+y*scale,view.x+view.w,view.y+y*scale) end
   local drag=self.drag
   if drag and (drag.doc~=self.c:document() or drag.revision~=drag.doc.revision or drag.scene~=self.c.sceneId) then self.drag=nil;drag=nil end
-  local rendered,reason=pcall(self.stageView.draw,self.stageView,self.c,self.g,view,w,h,drag)
+  local pose=self:_isCinematic() and self:_cinematicPose() or nil
+  local rendered,reason=pcall(self.stageView.draw,self.stageView,self.c,self.g,view,w,h,drag,pose)
   if not rendered then self.c.status="Viewport: "..tostring(reason) end
   self.g.setScissor(clip.x,clip.y,clip.w,clip.h)
-  local objects=self.c:worldObjects(drag)
+  local objects=self.c:worldObjects(drag,pose)
   if self.hitbox then
     for _,o in ipairs(objects) do
       local body=(cfg.bodies or {})[o.id]
@@ -1306,6 +1307,7 @@ function Shell:pointer(phase,x,y,button)
       end
       id=id or self.stageView:hit(wx,wy)
       if id and self.c:select("object",id,self.c.sceneId) then
+        if self:_isCinematic() and self.cinematicDock then return end
         local o=self.c:selectedObject()
         local _,byId=self.c:worldObjects()
         local parent=o.parent and byId[o.parent].matrix
@@ -1377,6 +1379,7 @@ end
 function Shell:update(dt)
   if self.closed then return end
   if self.c.preview.player then self.c.preview.player:update(dt)
+  elseif self:_is2D() and self:_isCinematic() and self.cinematicDock then self:_cinematicUpdate(dt)
   elseif self.tab=="animation" then self.timeline:update(dt)
   elseif self.animate then if self.tab=="node" then self.storyStage:update(dt) else self.stageView:update(dt) end end
 end
@@ -1398,4 +1401,5 @@ require("editor.studio_navigation").install(Shell)
 require("editor.studio_elements").install(Shell)
 require("editor.studio_library").install(Shell)
 require("editor.studio_2d").install(Shell)
+require("editor.studio_cinematic").install(Shell)
 return Shell

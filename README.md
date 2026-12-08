@@ -114,3 +114,6 @@ O estúdio 2D usa hierarquia expansível, raiz selecionável, tipos derivados do
 
 ## Editor 0.22 — cenas de animação
 + Nova animação cria uma composição 2D cinematográfica com árvore de nós, palco e inspetor compartilhados. Animações de sprites continuam em seção própria. Cenas cinematográficas são separadas de jogos 2D, sem física/eventos/mapas, e podem ser reutilizadas como composição visual estática. O manifesto aceita metadados opcionais; projetos antigos continuam compatíveis com a versão nova. Testar palco ainda não executa uma timeline cinematográfica. A branch core-1.0-rc1 permanece intacta.
+
+## Editor 0.23 — timeline cinematográfica inicial
+Cenas de animação têm timeline de transformações por nó (x, y, rotação em radianos, escala X/Y), duração, playhead, reprodução e keyframes editáveis. Selecione nó e propriedade, escolha tempo e + Keyframe. Clique no diamante para selecionar; Remover key remove a chave nesse tempo. Feche Timeline para editar pose base no palco. Testar animação reproduz transformações e para no fim. Interpolação linear (step disponível no formato). Sprites continuam independentes; áudio/câmera/opacidade e chamadas da VN ainda pendentes. Cenas instanciadas permanecem composições estáticas. Projetos anteriores legíveis; branch RC1 não modificada.

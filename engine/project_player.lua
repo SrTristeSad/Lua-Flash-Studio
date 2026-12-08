@@ -18,6 +18,7 @@ local Locale=require("engine.localization")
 local HUD=require("engine.project_ui")
 local Bus=require("engine.events")
 local Region=require("engine.activity_region")
+local Cinematic=require("engine.cinematic_timeline")
 local Player={}
 Player.__index=Player
 local automatic={branch=true,set=true,chapter=true,call=true,["return"]=true}
@@ -145,6 +146,8 @@ function Player.new(project,options)
     if not ok then pcall(self.host.close,self.host);pcall(self.stage.setView,self.stage,{},true);if self.audio then self.audio:stopAll() end;error(err,0) end
   else
     self.scene=entry
+    self.cinematic=project.manifest.cinematics and project.manifest.cinematics[entry.id]
+    if self.cinematic then self.cinematicTime=0;Cinematic.apply(entry,Cinematic.sample(self.cinematic,0)) end
     local cfg=project:sceneConfig(entry.id)
     -- Explicit trusted host overrides retain the old API.
     for k,v in pairs(options.scene or {}) do cfg[k]=v end
@@ -298,7 +301,14 @@ function Player:choose(index)
 end
 function Player:update(dt)
   assert(not self.closed and type(dt)=="number" and dt>=0 and dt<math.huge)
-  if self.kind=="scene" then self.scene:update(dt);if self.hud then self.hud:sync() end;return end
+  if self.kind=="scene" then
+    if self.cinematic then
+      local delta=math.min(dt,self.cinematic.duration-self.cinematicTime)
+      self.cinematicTime=self.cinematicTime+delta
+      self.scene:update(delta);Cinematic.apply(self.scene,Cinematic.sample(self.cinematic,self.cinematicTime))
+    else self.scene:update(dt) end
+    if self.hud then self.hud:sync() end;return
+  end
   if self.historyView or self.mainMenu then return end
   if self.host.active then
     self.host:update(dt)

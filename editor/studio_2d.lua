@@ -173,7 +173,14 @@ function M.install(Shell)
       self:_2dObjects(rect(area.x,area.y,side,area.h))
       stage=rect(area.x+side+4,area.y,stage.w-side-4,area.h)
     end
-    self:_viewport(stage)
+    if self:_isCinematic() and self.cinematicDock then
+      local dockH=math.min(150,math.floor(area.h*.53))
+      if dockH>=118 then
+        local dock=rect(area.x,area.y+area.h-dockH,area.w,dockH)
+        stage.h=stage.h-dockH-4;area.h=area.h-dockH-4
+        self:_viewport(stage);self:_cinematicDockView(dock)
+      else self:_viewport(stage) end
+    else self:_viewport(stage) end
     if self.advanced then self:_inspector(rect(area.x+area.w-inspector,area.y,inspector,area.h)) end
     return stage
   end
