@@ -99,3 +99,6 @@ Novel theme > Main menu ativa tela inicial New game/Continue (slot 1). Scene > T
 
 ## Editor 0.17 — navegação centrada na história
 No Windows, execute Editor.bat (LÖVE 11.5 instalado). A tela História agrupa cenas, animações e jogos 2D; ações de criação ficam na parte inferior. Cena narrativa abre em modo focado, com Propriedades opcionais; F8 retorna à História. Os editores técnicos de animação/2D continuam reaproveitados nesta primeira etapa. Ainda não há timeline cinematográfica geral nem chamada arbitrária de cena a partir de jogo 2D. Núcleo sem alterações.
+
+## Editor 0.18 — elementos contextuais
+Na cena, + Elemento abre lista de cenário, personagem, diálogo, escolhas, animação de sprites, jogo 2D, áudio e conexões. Seletores por listas substituem IDs para animação/atlas e jogos. Animações de sprites podem ser aplicadas a personagem existente ou fundo sem alterar outras cenas. Escolhas após diálogo preservam primeira rota; segunda cria final. Estúdio de sprites tem palco maior e propriedades opcionais. Sem alteração no núcleo; timeline cinematográfica geral ainda não implementada.

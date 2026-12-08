@@ -44,7 +44,7 @@ function Shell:_prompt(label,value,apply,multiline)
   self.modal=Buffer.new(tostring(value or ""),multiline and 65536 or 256)
   self.modal.label=label;self.modal.apply=apply;self.modal.multiline=multiline==true
 end
-function Shell:_setTab(tab) self.screen="editor";self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
+function Shell:_setTab(tab) self.elementPicker=nil;self.screen="editor";self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
     if self.c:create(id,id,kind) then self:goHome() end
@@ -76,7 +76,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.17  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.18  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -283,9 +283,9 @@ function Shell:_clipPrompt(asset,clip,apply)
   end)
 end
 function Shell:_newAnimation()
-  self:_prompt("Animation ID","animation",function(name)
-    self:_prompt("Atlas asset ID","",function(asset)
-      self:_prompt("Initial clip ID","idle",function(clipName)
+  self:_prompt("Nome / ID da animação","animation",function(name)
+    self:_chooseAsset("Escolher atlas da animação","atlas",function(asset)
+      self:_prompt("Nome da sequência","idle",function(clipName)
         self:_clipPrompt(asset,nil,function(clip)
           if self.c:command("addAnimation",name,asset,clipName,clip) then self:_openItem("animation",name) end
         end)
@@ -548,7 +548,7 @@ function Shell:_timelineView(r)
   local name=self.c.selection.kind=="animation" and self.c.selection.id
   local def=name and d and d.animations[name]
   self.timelineRect=r
-  if not def then self:_text("Select or create a sprite animation.",r.x+8,r.y+12,"muted");return end
+  if not def then self:_text("Selecione ou crie uma animação de sprites.",r.x+8,r.y+12,"muted");return end
   local clips={};for k in pairs(def.clips) do clips[#clips+1]=k end;table.sort(clips)
   local clipName=self.timeline.name==name and self.timeline.doc==doc and self.timeline.clip or def.initial
   if not def.clips[clipName] then clipName=def.initial end
@@ -563,7 +563,7 @@ function Shell:_timelineView(r)
   if not ok then self:_text("Atlas unavailable",r.x+8,r.y+12,"muted");self.c.status=tostring(atlas);return end
   local g=self.g
   self:_text(name.." / "..clipName,r.x+8,r.y+5,"accent")
-  self:_button(rect(r.x+8,r.y+24,r.w-16,25),"Next clip ("..#clips..")",function()
+  self:_button(rect(r.x+8,r.y+24,r.w-16,25),"Sequência ("..#clips..")",function()
     local i=1;for j,k in ipairs(clips) do if k==clipName then i=j end end
     t:sync(doc,name,clips[i%#clips+1],def.clips[clips[i%#clips+1]])
   end)
@@ -575,13 +575,13 @@ function Shell:_timelineView(r)
   local ph=math.max(25,r.h-205)
   image(t.animation:frame(),r.x+12,r.y+55,r.w-24,ph)
   local y=r.y+60+ph;local b=(r.w-20)/3
-  self:_button(rect(r.x+4,y,b,25),t.animation.playing and "Pause" or "Play",function()t:toggle()end)
+  self:_button(rect(r.x+4,y,b,25),t.animation.playing and "Pausar" or "Reproduzir",function()t:toggle()end)
   self:_button(rect(r.x+8+b,y,b,25),"FPS: "..clip.fps,function()
     self:_prompt("Frames per second",clip.fps,function(v)
       self.c:command("setAnimationClip",name,clipName,{frames=clip.frames,fps=assert(tonumber(v)),loop=clip.loop})
     end)
   end)
-  self:_button(rect(r.x+12+2*b,y,b,25),clip.loop==false and "Once" or "Loop",function()
+  self:_button(rect(r.x+12+2*b,y,b,25),clip.loop==false and "Uma vez" or "Repetir",function()
     self.c:command("setAnimationClip",name,clipName,{frames=clip.frames,fps=clip.fps,loop=clip.loop==false})
   end)
   y=y+30
@@ -859,13 +859,13 @@ function Shell:_storyView(r)
   if p and (p.id~=id or p.doc~=self.c:document()) then self.storyPicker=nil;p=nil end
   if p then
     self.storyStage.rect=nil
-    self:_text(p.mode=="background" and "Choose a background image" or "Choose a character image",inner.x+8,inner.y+6,"accent")
+    self:_text(p.mode=="background" and "Escolha o cenário" or "Escolha o personagem",inner.x+8,inner.y+6,"accent")
     local assets={}
     for name,a in pairs(d.assets) do if a.kind=="image" or a.kind=="atlas" then assets[#assets+1]=name end end
     table.sort(assets)
     local count=math.max(1,math.floor((inner.h-64)/58))
     p.offset=math.max(0,math.min(p.offset or 0,math.max(0,#assets-count)))
-    if #assets==0 then self:_text("Import images using Assets first.",inner.x+8,inner.y+36,"muted") end
+    if #assets==0 then self:_text("Arraste imagens para a janela para importar.",inner.x+8,inner.y+36,"muted") end
     for i=p.offset+1,math.min(#assets,p.offset+count) do
       local name=assets[i]
       local rr=rect(inner.x+8,inner.y+30+(i-p.offset-1)*58,inner.w-16,54)
@@ -937,17 +937,8 @@ function Shell:_storyView(r)
     else self.c.status="Select a dialogue to edit text" end
   end)
   y=y+29
-  self:_button(rect(inner.x+4,y,b,25),"+ Diálogo",function()
-    self:_prompt("Speaker",n.speaker or "",function(speaker)
-      self:_prompt("Dialogue","",function(t)
-        if self.c:command("appendDialogue",id,speaker,t) and n.kind=="say" then self.c:select("node",self.c:definition().story.nodes[id].next) end
-      end,true)
-    end)
-  end)
-  self:_button(rect(inner.x+8+b,y,b,25),"+ Escolhas",function()
-    if n.kind~="end" then self.c.status="Select an ending to create two routes";return end
-    self:_prompt("First choice","",function(a)self:_prompt("Second choice","",function(b)self.c:command("branchEnding",id,a,b)end)end)
-  end)
+  self:_button(rect(inner.x+4,y,b,25),"+ Elemento",function()self:_sceneElements(id,n)end,true)
+  self:_button(rect(inner.x+8+b,y,b,25),"+ Escolhas",function()self:_addSceneChoices(id,n)end)
   self:_button(rect(inner.x+12+2*b,y,b,25),"Próxima",function()
     if n.next then self.c:select("node",n.next) else self.storyMode="links" end
   end)
@@ -1132,8 +1123,9 @@ function Shell:draw()
     self:_studioHeader()
     local stage=rect(0,52,w,h-120)
     if not self.c:document() then self.screen="projects" end
-    if self.screen=="home" or self.screen=="projects" then self:_studioHome(stage)
-    elseif self.tab=="node" and not self.advanced then
+    if self.elementPicker then self:_chooseView(stage)
+    elseif self.screen=="home" or self.screen=="projects" then self:_studioHome(stage)
+    elseif (self.tab=="node" or self.tab=="animation") and not self.advanced then
       self.inspectorRect=nil;self.browser=nil;self:_viewport(stage)
     else
       local side=math.floor(math.min(210,w*.24));local inspector=math.floor(math.min(240,w*.25))
@@ -1141,7 +1133,7 @@ function Shell:draw()
       stage=rect(side+4,52,w-side-inspector-8,h-120)
       self:_browser(self.browser);self:_viewport(stage);self:_inspector(rect(w-inspector,52,inspector,h-120))
     end
-    self:_studioFooter()
+    if not self.elementPicker then self:_studioFooter() end
     self:_fill(rect(0,h-24,w,24),"bar")
     self:_text(self.c.status,8,h-21,"muted")
     if self.modal then
@@ -1227,6 +1219,7 @@ function Shell:keypressed(key,ctrl,shift)
     end
     return
   end
+  if self.elementPicker then if key=="escape" then self.elementPicker=nil end;return end
   if ctrl and key=="s" then return self.c:save()
   elseif ctrl and key=="z" then return self.c:history(shift==true)
   elseif ctrl and key=="y" then return self.c:history(true)
@@ -1241,7 +1234,7 @@ end
 function Shell:pointer(phase,x,y,button)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("pointer","mouse",button,phase,x,y,self.width,self.height) end
-  if self.screen=="home" or self.screen=="projects" then
+  if self.elementPicker or self.screen=="home" or self.screen=="projects" then
     if phase=="down" and button==1 then for i=#self.hits,1,-1 do local hit=self.hits[i];if inside(hit.r,x,y) then hit.fn();return end end end
     return
   end
@@ -1341,6 +1334,7 @@ function Shell:wheel(y,x,mouseY)
   if self.closed then return end
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
   if self.modal or self.drag or self.pan or self.mapStroke or self.mapPan then return end
+  if self.elementPicker then self.elementPicker.offset=math.max(0,self.elementPicker.offset-math.floor(y*3));return end
   if self.screen=="home" or self.screen=="projects" then self.homeOffset=math.max(0,(self.homeOffset or 0)-math.floor(y*3));return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
     if self.storyMode=="theme" then self.themeOffset=math.max(0,(self.themeOffset or 0)-math.floor(y*3))
@@ -1380,4 +1374,5 @@ function Shell:quit()
   self.c:stopPreview();self.closed=true;return false
 end
 require("editor.studio_navigation").install(Shell)
+require("editor.studio_elements").install(Shell)
 return Shell

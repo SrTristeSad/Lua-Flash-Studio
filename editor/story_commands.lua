@@ -333,4 +333,48 @@ function S.setMainMenu(doc,enabled)
     d.presentation=d.presentation or {};d.presentation.menu=enabled
   end)
 end
+-- Use an existing sprite animation on a single scene element.
+-- Do not overwrite expressions shared by other scenes.
+function S.applySceneAnimation(doc,name,actorId,animation,clip)
+  return doc:edit("Apply scene animation",function(d)
+    local n=node(d,name);visible(n)
+    local a=assert(d.animations[animation],"unknown animation")
+    assert(a.clips[clip],"unknown clip")
+    local v={asset=a.asset,animation=animation,clip=clip}
+    n.view=n.view or {}
+    d.catalog=d.catalog or {}
+    if actorId==nil then
+      d.catalog.backgrounds=d.catalog.backgrounds or {}
+      local b=d.catalog.backgrounds
+      local key
+      for k,e in pairs(b) do if e.asset==v.asset and e.animation==animation and e.clip==clip then
+        if not key or k<key then key=k end
+      end end
+      if not key then key=fresh(b,"animated_background");b[key]=v end
+      n.view.background=key
+    else
+      local actor
+      for _,q in ipairs(n.view.actors or {}) do if q.id==actorId then actor=q;break end end
+      assert(actor,"actor is not on this scene")
+      local expressions=d.catalog.characters[actorId].expressions
+      local key
+      for k,e in pairs(expressions) do if e.asset==v.asset and e.animation==animation and e.clip==clip then
+        if not key or k<key then key=k end
+      end end
+      if not key then key=fresh(expressions,"animated");expressions[key]=v end
+      actor.expression=key
+    end
+  end)
+end
+function S.insertChoices(doc,name,first,second)
+  return doc:edit("Add choices after dialogue",function(d)
+    local n=node(d,name);assert(n.kind=="say","dialogue required")
+    assert(type(first)=="string" and #first>0 and type(second)=="string" and #second>0,"choice text required")
+    local nodes=d.story.nodes
+    local other=fresh(nodes,"route");nodes[other]={kind="end",view=n.view and copy(n.view)}
+    local choice=fresh(nodes,"choice")
+    nodes[choice]={kind="choice",view=n.view and copy(n.view),options={{text=first,next=n.next},{text=second,next=other}}}
+    n.next=choice
+  end)
+end
 return S

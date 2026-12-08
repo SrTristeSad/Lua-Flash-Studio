@@ -69,3 +69,6 @@ Novel theme > Main menu ON/OFF: menu inicial opcional com título, New game, Con
 
 ## Editor 0.17 — reformulação de navegação
 Tela Projetos, História central com seções e criação na barra inferior, edição focada de cena, propriedades opcionais, rotas, acesso contextual a animações, recursos, jogos 2D, objetos, mapas e eventos. Editor.bat para Windows. Sem alterações ao runtime ou formato de projeto. A interface técnica anterior é reaproveitada nas áreas especializadas; rótulos internos ainda parcialmente em inglês. CI 0.16 aprovado 47955049521, 0.17 pendente.
+
+## Editor 0.18 — criação contextual
+Seletores reutilizáveis de recurso/anim/clip/alvo/jogo/modo, menu + Elemento na cena, transações atômicas de animação no catálogo e escolha depois da fala. Editor de sprites focado, propriedades opcionais. Jogo 2D ainda exige evento de conclusão; não suporta chamar cena diretamente do jogo nem timeline cinematográfica. CI 0.17 aprovado 47960348401; 0.18 pendente.

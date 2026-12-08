@@ -64,7 +64,7 @@ function Nav.install(Shell)
     elseif self.tab=="node" then
       items={{"História",function()self:goHome()end},{"Testar cena",function()self:_preview(true)end},{"Rotas",function()self.storyMode="graph";self.storyPicker=nil;self.graphFocus=true end},{"Propriedades",function()self.advanced=not self.advanced end,self.advanced}}
     elseif self.tab=="animation" then
-      items={{"História",function()self:goHome()end},{"+ Animação",function()self:_newAnimation()end},{"Recursos",function()self:_selectWorkspace("asset")end}}
+      items={{"História",function()self:goHome()end},{"+ Animação",function()self:_newAnimation()end},{"Recursos",function()self:_selectWorkspace("asset")end},{"Propriedades",function()self.advanced=not self.advanced end,self.advanced}}
     elseif self.tab=="asset" then
       items={{"História",function()self:goHome()end},{"Importar",function()self.c.status="Arraste PNG, JPG, OGG, WAV ou MP3 para a janela."end}}
     else
