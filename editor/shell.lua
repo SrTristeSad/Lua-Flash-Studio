@@ -68,7 +68,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.11  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.12  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -652,6 +652,41 @@ function Shell:_eventView(r)
     add("+ Variable",function()self:_prompt("Variable name","score",function(key)
       self:_prompt("Initial value (n: / true / s:)","n:0",function(v)self.c:command("setLogicVariable",id,key,Story.scalar(v))end)
     end)end)
+    local cfg=scene.config or {}
+    local function collision(index,old)
+      old=old or {}
+      self:_prompt("First body ID",old.a or "",function(a)
+        self:_prompt("Second body ID",old.b or "",function(b)
+          self:_prompt("Phase: begin / end",old.phase or "begin",function(phase)
+            self:_prompt("Event name",old.event or "contact",function(event)
+              self.c:command("setCollisionRule",id,index,{a=a,b=b,phase=phase,event=event})
+            end)
+          end)
+        end)
+      end)
+    end
+    add("+ Collision event",function()collision(#(cfg.collisions or {})+1)end)
+    for i,v in ipairs(cfg.collisions or {}) do local k=i;local old=v
+      add("Collision "..v.a.." / "..v.b.." -> "..v.event,function()collision(k,old)end)
+      add("Remove collision "..i,function()self.c:command("removeCollisionRule",id,k)end)
+    end
+    local function touch(old)
+      old=old or {}
+      local function geometry(action)
+        local defaults={old.x or .75,old.y or .75,old.w or .2,old.h or .2}
+        self:_prompt("Touch rect x,y,width,height (0..1)",table.concat(defaults,","),function(v)
+          local numbers={};for part in (v..","):gmatch("(.-),") do numbers[#numbers+1]=assert(tonumber(part),"invalid rectangle") end
+          assert(#numbers==4,"four numbers required")
+          self.c:command("setTouchControl",id,{action=action,x=numbers[1],y=numbers[2],w=numbers[3],h=numbers[4]})
+        end)
+      end
+      if old.action then geometry(old.action) else self:_prompt("Touch action","jump",geometry) end
+    end
+    add("+ Touch button",function()touch()end)
+    for _,v in ipairs(cfg.controls or {}) do local old=v
+      add("Touch: "..v.action,function()touch(old)end)
+      add("Remove touch: "..v.action,function()self.c:command("removeTouchControl",id,old.action)end)
+    end
     local keys={};for k in pairs(logic.variables or {}) do keys[#keys+1]=k end;table.sort(keys)
     for _,k in ipairs(keys) do local key=k;local value=logic.variables[k]
       add(key.." = "..tostring(value),function()self:_prompt("Initial value",Story.formatScalar(value),function(v)self.c:command("setLogicVariable",id,key,Story.scalar(v))end)end)
@@ -666,23 +701,82 @@ function Shell:_eventView(r)
     local item=items[i];self:_button(rect(r.x+6,r.y+30+(i-self.eventOffset-1)*30,r.w-12,27),item.label,item.fn)
   end
 end
+function Shell:_castView(r,d,id,n)
+  local chars=d.catalog and d.catalog.characters or {}
+  local names={};for k in pairs(chars) do names[#names+1]=k end;table.sort(names)
+  local doc=self.c:document()
+  if self.castDoc~=doc then self.castDoc=doc;self.castCharacter=nil;self.castOffset=0 end
+  if self.castCharacter and not chars[self.castCharacter] then self.castCharacter=nil end
+  local current=self.castCharacter
+  local items={}
+  local function add(label,asset,fn)items[#items+1]={label=label,asset=asset,fn=fn}end
+  local function pick(mode,character,expression)
+    self.storyMode="stage";self.storyPicker={id=id,doc=doc,mode=mode,character=character,expression=expression,offset=0}
+  end
+  self.storyStage:clear();self.storyDrag=nil
+  self:_text("CHARACTERS | "..(current or "Library"),r.x+8,r.y+6,"accent")
+  if not current then
+    add("+ Character from image",nil,function()pick("character")end)
+    for _,name in ipairs(names) do local key=name
+      local c=chars[key];local first=c.expressions.default
+      if not first then local keys={};for k in pairs(c.expressions) do keys[#keys+1]=k end;table.sort(keys);first=c.expressions[keys[1]] end
+      add(key,first and first.asset,function()self.castCharacter=key;self.castOffset=0 end)
+    end
+  else
+    add("Back to characters",nil,function()self.castCharacter=nil;self.castOffset=0 end)
+    add("+ Expression",nil,function()
+      self:_prompt("Expression name","happy",function(expression)pick("expression",current,expression)end)
+    end)
+    local placed
+    for _,a in ipairs(n.view and n.view.actors or {}) do if a.id==current then placed=a end end
+    if placed then
+      add("Remove from this scene",nil,function()self.c:command("removeActor",id,current)end)
+    end
+    local keys={};for k in pairs(chars[current].expressions) do keys[#keys+1]=k end;table.sort(keys)
+    for _,expr in ipairs(keys) do local name=expr;local v=chars[current].expressions[name]
+      local active=placed and (placed.expression or "default")==name
+      add((active and "* " or "").."Use: "..name,v.asset,function()
+        self.c:command("useCatalogCharacter",id,current,name)
+      end)
+      add("Rename: "..name,nil,function()
+        self:_prompt("New expression ID",name,function(value)self.c:command("renameExpression",current,name,value)end)
+      end)
+      add("Delete unused: "..name,nil,function()self.c:command("removeExpression",current,name)end)
+    end
+  end
+  local count=math.max(1,math.floor((r.h-64)/48))
+  self.castOffset=math.max(0,math.min(self.castOffset or 0,math.max(0,#items-count)))
+  for i=self.castOffset+1,math.min(#items,self.castOffset+count) do
+    local item=items[i];local rr=rect(r.x+6,r.y+30+(i-self.castOffset-1)*48,r.w-12,44)
+    self:_fill(rr,"button")
+    local x=rr.x+8
+    if item.asset and d.assets[item.asset] then self:_assetThumb(d,item.asset,rect(rr.x+3,rr.y+3,52,38));x=rr.x+62 end
+    self.g.setScissor(x,rr.y,math.max(1,rr.x+rr.w-x-3),rr.h);self:_text(item.label,x,rr.y+13);self.g.setScissor()
+    self.hits[#self.hits+1]={r=rr,fn=item.fn}
+  end
+  local w=(r.w-16)/2
+  self:_button(rect(r.x+4,r.y+r.h-28,w,25),"Prev",function()self.castOffset=math.max(0,self.castOffset-count)end)
+  self:_button(rect(r.x+8+w,r.y+r.h-28,w,25),"Next",function()self.castOffset=math.min(math.max(0,#items-count),self.castOffset+count)end)
+end
 function Shell:_storyView(r)
   local d=self.c:definition()
   if not d or not d.story then self.storyStage:clear();return self:_storyLinksView(r) end
   local id=self.c.selection.kind=="node" and self.c.selection.id or d.story.start
   local n=d.story.nodes[id];if not n then return end
   self.storyRect=r
-  local bw=(r.w-16)/4
+  local bw=(r.w-20)/5
   self:_button(rect(r.x+4,r.y+2,bw,25),"Stage",function()self.storyMode="stage";self.storyPicker=nil end,self.storyMode=="stage")
   self:_button(rect(r.x+6+bw,r.y+2,bw,25),"Links",function()self.storyMode="links";self.storyPicker=nil end,self.storyMode=="links")
   self:_button(rect(r.x+8+2*bw,r.y+2,bw,25),"Graph",function()self.storyMode="graph";self.storyPicker=nil;self.graphFocus=true end,self.storyMode=="graph")
-  self:_button(rect(r.x+10+3*bw,r.y+2,bw,25),"Animate",function()self.animate=not self.animate end,self.animate)
+  self:_button(rect(r.x+10+3*bw,r.y+2,bw,25),"Cast",function()self.storyMode="cast";self.storyPicker=nil;self.castOffset=0 end,self.storyMode=="cast")
+  self:_button(rect(r.x+12+4*bw,r.y+2,bw,25),"Animate",function()self.animate=not self.animate end,self.animate)
   local inner=rect(r.x,r.y+29,r.w,r.h-29)
   if self.storyMode=="graph" then self.storyStage:clear();self.storyDrag=nil;return self:_graphView(inner) end
   if self.storyMode=="links" or (n.kind~="say" and n.kind~="choice" and n.kind~="end") then
     self.storyStage:clear();self.storyDrag=nil;self.storyPicker=nil;return self:_storyLinksView(inner)
   end
   if self.c.selection.kind~="node" then self.c:select("node",id) end
+  if self.storyMode=="cast" then return self:_castView(inner,d,id,n) end
   local p=self.storyPicker
   if p and (p.id~=id or p.doc~=self.c:document()) then self.storyPicker=nil;p=nil end
   if p then
@@ -700,7 +794,10 @@ function Shell:_storyView(r)
       self:_fill(rr,"button");self:_assetThumb(d,name,rect(rr.x+4,rr.y+4,64,46))
       self.g.setScissor(rr.x+72,rr.y,math.max(1,rr.w-74),rr.h);self:_text(name,rr.x+74,rr.y+17);self.g.setScissor()
       self.hits[#self.hits+1]={r=rr,fn=function()
-        self.c:command(p.mode=="background" and "useBackgroundAsset" or "useCharacterAsset",id,name);self.storyPicker=nil
+        if p.mode=="expression" then
+          if self.c:command("addCatalogExpression",id,p.character,p.expression,name) then self.storyMode="cast" end
+        else self.c:command(p.mode=="background" and "useBackgroundAsset" or "useCharacterAsset",id,name) end
+        self.storyPicker=nil
       end}
     end
     local w=(inner.w-20)/3
@@ -792,6 +889,19 @@ function Shell:_viewport(r)
   if not rendered then self.c.status="Viewport: "..tostring(reason) end
   self.g.setScissor(clip.x,clip.y,clip.w,clip.h)
   local objects=self.c:worldObjects(drag)
+  if self.hitbox then
+    for _,o in ipairs(objects) do
+      local body=(cfg.bodies or {})[o.id]
+      if body then
+        local g=self.g;local m=o.matrix
+        g.push("all");g.translate(view.x+m.tx*scale,view.y+m.ty*scale);g.rotate(math.atan2 and math.atan2(m.b,m.a) or math.atan(m.b/m.a))
+        if body.sensor then g.setColor(.95,.68,.25,.9) else g.setColor(.32,.9,.58,.9) end
+        if body.shape=="circle" then g.circle("line",0,0,(body.radius or 16)*scale)
+        else local bw,bh=(body.width or 32)*scale,(body.height or 32)*scale;g.rectangle("line",-bw/2,-bh/2,bw,bh) end
+        g.pop()
+      end
+    end
+  end
   for _,o in ipairs(objects) do
     local x,y=view.x+o.matrix.tx*scale,view.y+o.matrix.ty*scale
     local selected=self.c.selection.kind=="object" and self.c.selection.id==o.id
@@ -801,7 +911,7 @@ function Shell:_viewport(r)
     self.markers[#self.markers+1]={id=o.id,x=x,y=y}
   end
   self.g.setScissor()
-  local items={{"Move","move"},{"Rotate","rotate"},{"Scale","scale"},{"Snap","snap"},{"Fit","fit"},{"Anim","animate"}}
+  local items={{"Move","move"},{"Rotate","rotate"},{"Scale","scale"},{"Snap","snap"},{"Fit","fit"},{"Anim","animate"},{"Hitbox","hitbox"}}
   local bw=math.min(60,(r.w-8)/#items-2)
   for i,t in ipairs(items) do
     local mode=t[2]
@@ -809,8 +919,9 @@ function Shell:_viewport(r)
       if mode=="snap" then self.snap=not self.snap
       elseif mode=="fit" then self.zoom=1;self.panX=0;self.panY=0
       elseif mode=="animate" then self.animate=not self.animate
+      elseif mode=="hitbox" then self.hitbox=not self.hitbox
       else self.tool=mode end
-    end,self.tool==mode or (mode=="snap" and self.snap) or (mode=="animate" and self.animate))
+    end,self.tool==mode or (mode=="snap" and self.snap) or (mode=="animate" and self.animate) or (mode=="hitbox" and self.hitbox))
   end
 end
 function Shell:draw()
@@ -977,7 +1088,9 @@ function Shell:wheel(y,x,mouseY)
   if self.c.preview.player then return self.c.preview.player:dispatch("wheelmoved",0,y) end
   if self.modal or self.drag or self.pan then return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
-    if self.storyMode=="graph" and self.graph then self.graphX,self.graphY=Graph.pan(self.graph,self.graphRect,self.graphX,self.graphY-y*75)
+    if self.storyMode=="cast" then self.castOffset=math.max(0,(self.castOffset or 0)-math.floor(y*3))
+    elseif self.storyPicker then self.storyPicker.offset=math.max(0,(self.storyPicker.offset or 0)-math.floor(y*3))
+    elseif self.storyMode=="graph" and self.graph then self.graphX,self.graphY=Graph.pan(self.graph,self.graphRect,self.graphX,self.graphY-y*75)
     else self.storyOffset=math.max(0,(self.storyOffset or 0)-math.floor(y*3)) end
   elseif self.tab=="event" and x and inside(self.eventRect,x,mouseY) then
     self.eventOffset=math.max(0,(self.eventOffset or 0)-math.floor(y*3))

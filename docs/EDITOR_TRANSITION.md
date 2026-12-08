@@ -51,3 +51,6 @@ Grafo automático em camadas, nós desconectados, ciclos, navegação por seleç
 
 ## Editor 0.11 — autoria e eventos
 VN primeiro na barra, miniaturas no seletor de imagens, edição de diálogo em painel sobre palco e cursor UTF-8, teclas de navegação, seleção total e clipboard no launcher. Scene > Inspector > Events / logic: regras por evento, variáveis, condições, ações set/add/emit/enable/transform/play e bindings de teclado, validados pelo manifesto. Alterações transacionais; não é programação visual por blocos, não inclui edição de colisões ou subcenas ativas. CI 0.10 aprovado 47948310967; CI 0.11 pendente.
+
+## Editor 0.12 — catálogo de personagens e controles 2D
+Story > Cast: personagens reutilizáveis, miniaturas de expressões, escolha sem perder transformações, adicionar/renomear/remover expressões com proteção de referências. Events / logic: criar/editar/remover regras de colisão de corpos e botões de toque normalizados; vinculados ao runtime existente. Hitbox no palco mostra caixas/círculos e sensores. Não é editor de malha/rig nem editor de geometria por arraste. CI 0.11 aprovado 47950157639; CI 0.12 pendente. Próximo: tema e interface da VN, preview de rota e atividades 2D opcionais.

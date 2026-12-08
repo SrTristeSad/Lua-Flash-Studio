@@ -215,4 +215,54 @@ function S.retargetLink(doc,name,label,destination)
     assert(changed,"unknown narrative link")
   end)
 end
+-- Catalog entries are reusable; changing expression keeps the actor transform.
+function S.useCatalogCharacter(doc,name,character,expression)
+  return doc:edit("Choose character expression",function(d)
+    local n=node(d,name);visible(n)
+    local c=assert(d.catalog and d.catalog.characters and d.catalog.characters[character],"unknown character")
+    assert(c.expressions[expression],"unknown expression")
+    n.view=n.view or {};n.view.actors=n.view.actors or {}
+    for _,a in ipairs(n.view.actors) do
+      if a.id==character then a.expression=expression;return end
+    end
+    local positions={.5,.25,.75,.125,.875}
+    n.view.actors[#n.view.actors+1]={id=character,expression=expression,x=positions[#n.view.actors+1] or .5,y=.85,height=.8}
+  end)
+end
+function S.addCatalogExpression(doc,name,character,expression,asset)
+  return doc:edit("Create and use expression",function(d)
+    local n=node(d,name);visible(n)
+    local a=assert(d.assets[asset],"unknown asset")
+    assert(a.kind=="image" or a.kind=="atlas","visual asset required")
+    local c=assert(d.catalog and d.catalog.characters and d.catalog.characters[character],"unknown character")
+    id(expression);assert(not c.expressions[expression],"expression already exists")
+    c.expressions[expression]={asset=asset}
+    n.view=n.view or {};n.view.actors=n.view.actors or {}
+    for _,actor in ipairs(n.view.actors) do if actor.id==character then actor.expression=expression;return end end
+    local positions={.5,.25,.75,.125,.875}
+    n.view.actors[#n.view.actors+1]={id=character,expression=expression,x=positions[#n.view.actors+1] or .5,y=.85,height=.8}
+  end)
+end
+function S.renameExpression(doc,character,old,new)
+  return doc:edit("Rename expression",function(d)
+    local c=assert(d.catalog and d.catalog.characters and d.catalog.characters[character],"unknown character")
+    local v=assert(c.expressions[old],"unknown expression");id(new)
+    if old==new then return end
+    assert(not c.expressions[new],"expression already exists")
+    c.expressions[new]=v;c.expressions[old]=nil
+    for _,n in pairs(d.story and d.story.nodes or {}) do
+      for _,a in ipairs(n.view and n.view.actors or {}) do
+        if a.id==character and (a.expression or "default")==old then a.expression=new end
+      end
+    end
+  end)
+end
+function S.removeExpression(doc,character,expression)
+  return doc:edit("Remove unused expression",function(d)
+    local c=assert(d.catalog and d.catalog.characters and d.catalog.characters[character],"unknown character")
+    assert(c.expressions[expression],"unknown expression")
+    c.expressions[expression]=nil
+    -- Project validation rejects referenced or last expression.
+  end)
+end
 return S

@@ -61,7 +61,7 @@ Testes: `lua tests/core_test.lua` , `lua tests/graphics_test.lua` , `lua tests/n
 
 Ainda não é um editor comercial; exportação, ampliação da física, integração gráfica completa no editor, rigging e suporte mobile serão implementados em etapas. Não há licença comercial definida neste estágio.
 
-## Editor 0.11 — autoria e eventos
+## Editor 0.12 — catálogo e controles
 
 Documento editável, validação transacional, undo/redo limitado, armazenamento por adaptador e preview isolado em `editor/`. [API do editor](docs/EDITOR_API.md). Interface gráfica provisória; o núcleo validado permanece na branch core-1.0-rc1.
 
@@ -86,3 +86,5 @@ No editor 2D, movimento, rotação e escala têm prévia visual durante o arrast
 Story > Graph: grafo de rotas em camadas com seleção de nós, pan pelo botão do meio e reconexão via Connect. Anim: miniaturas de frames de atlas, preview, FPS/loop, inserção, remoção, substituição e reordenação. Layout automático e timeline de sprites, não editor de keyframes/rigging.
 
 Story: seletor com miniaturas, edição de texto no painel sobre o palco, cursor UTF-8, Ctrl+A, copiar/colar e Ctrl+Enter. Scenes > Inspector > Events / logic: regras, condições, ações, variáveis e teclado; execução via Play. Sem scripts embutidos.
+
+Story > Cast: biblioteca reutilizável de personagens e expressões. Events / logic: colisões e botões de toque, configurados por dados. Hitbox mostra contornos de corpos e sensores no palco 2D.

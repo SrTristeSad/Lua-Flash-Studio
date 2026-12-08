@@ -318,6 +318,53 @@ function C.addKeyBinding(doc,sceneId,action,key)
     b[#b+1]={kind="key",code=key};s.config.bindings[action]=b
   end)
 end
+function C.setCollisionRule(doc,sceneId,index,definition)
+  return doc:edit("Collision event",function(d)
+    local s=scene(d,sceneId);logic(s)
+    s.config=s.config or {};s.config.collisions=s.config.collisions or {}
+    local list=s.config.collisions
+    assert(type(index)=="number" and index%1==0 and index>=1 and index<=#list+1,"invalid collision index")
+    list[index]=copy(definition)
+  end)
+end
+function C.removeCollisionRule(doc,sceneId,index)
+  return doc:edit("Remove collision event",function(d)
+    local s=scene(d,sceneId)
+    local list=assert(s.config and s.config.collisions,"no collisions")
+    assert(type(index)=="number" and index%1==0 and list[index],"invalid collision index")
+    table.remove(list,index)
+  end)
+end
+function C.setTouchControl(doc,sceneId,definition)
+  return doc:edit("Touch control",function(d)
+    local s=scene(d,sceneId);local a=copy(definition)
+    s.config=s.config or {};local cfg=s.config
+    cfg.bindings=cfg.bindings or {};cfg.controls=cfg.controls or {}
+    local bindings=cfg.bindings[a.action] or {};local found=false
+    for _,b in ipairs(bindings) do if b.kind=="virtual" and b.code==a.action then found=true end end
+    if not found then bindings[#bindings+1]={kind="virtual",code=a.action} end
+    cfg.bindings[a.action]=bindings
+    for i,v in ipairs(cfg.controls) do if v.action==a.action then cfg.controls[i]=a;return end end
+    cfg.controls[#cfg.controls+1]=a
+  end)
+end
+function C.removeTouchControl(doc,sceneId,action)
+  return doc:edit("Remove touch control",function(d)
+    local s=scene(d,sceneId);local cfg=assert(s.config,"no scene config")
+    local list=cfg.controls or {}
+    for i,v in ipairs(list) do if v.action==action then
+      table.remove(list,i)
+      -- Keep other bindings and logic references intact.
+      local kept={}
+      for _,b in ipairs(cfg.bindings[action] or {}) do
+        if b.kind~="virtual" or b.code~=action then kept[#kept+1]=b end
+      end
+      cfg.bindings[action]=kept
+      return
+    end end
+    error("unknown touch control")
+  end)
+end
 for k,v in pairs(require("editor.story_commands")) do
   if k~="storyLinks" and k~="scalar" and k~="formatScalar" then assert(not C[k]);C[k]=v end
 end

@@ -39,6 +39,7 @@ local function run()
   shell:pointer("down",x,y,3);shell:pointer("move",x+15,y+10,3);shell:pointer("up",x+15,y+10,3)
   shell:draw();assert(shell.panX~=0)
   assert(c:command("setBody","main",o.id,{kind="dynamic",shape="circle",radius=8}))
+  shell.hitbox=true;shell:draw()
   shell:draw()
   local rr=shell.inspectorRect
   shell:wheel(-4,rr.x+8,rr.y+8);shell:draw()
@@ -75,6 +76,8 @@ local function run()
   assert(c:command("addAsset","hero",{kind="image",path="assets/hero.png"}))
   assert(c:command("useBackgroundAsset","start","hero"))
   assert(c:command("useCharacterAsset","start","hero"))
+  assert(c:command("addCatalogExpression","start","hero","happy","hero"))
+  shell.storyMode="cast";shell:draw();shell.castCharacter="hero";shell:draw();shell.storyMode="stage"
   shell:draw()
   assert(shell.storyStage.stage and shell.storyStage.renderer)
   local r=shell.storyStage.rect;local ax=r.x+r.w*.5;local ay=r.y+r.h*.65
