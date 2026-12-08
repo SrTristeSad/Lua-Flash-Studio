@@ -43,13 +43,14 @@ function M.install(Shell)
     local t,c=self:_cinematicState();if not t then return end
     local o=self.c:selectedObject();local g=self.g
     self:_fill(r,"panel")
+    local compact=r.w<550
     local buttons={
       {t.playing and "Pausar" or "Play",function()if t.time>=c.duration then t.time=0 end;t.playing=not t.playing end},
       {"Parar",function()t.playing=false;t.time=0 end},
-      {"Tempo: "..string.format("%.2fs",t.time),function()t.playing=false;self:_prompt("Tempo (segundos)",t.time,function(v)t.time=math.max(0,math.min(c.duration,assert(tonumber(v))))end)end},
-      {"Duração: "..c.duration.."s",function()t.playing=false;self:_prompt("Duração (segundos)",c.duration,function(v)self.c:command("setCinematicDuration",t.name,assert(tonumber(v)))end)end},
-      {"+ Keyframe",function()self:_cinematicKey()end},
-      {"Remover key",function()if o then t.playing=false;self.c:command("removeCinematicKey",t.name,o.id,t.property,t.time)end end}
+      {(compact and "" or "Tempo: ")..string.format("%.2fs",t.time),function()t.playing=false;self:_prompt("Tempo (segundos)",t.time,function(v)t.time=math.max(0,math.min(c.duration,assert(tonumber(v))))end)end},
+      {(compact and "D: " or "Duração: ")..c.duration.."s",function()t.playing=false;self:_prompt("Duração (segundos)",c.duration,function(v)self.c:command("setCinematicDuration",t.name,assert(tonumber(v)))end)end},
+      {compact and "+ Chave" or "+ Keyframe",function()self:_cinematicKey()end},
+      {compact and "- Chave" or "Remover key",function()if o then t.playing=false;self.c:command("removeCinematicKey",t.name,o.id,t.property,t.time)end end}
     }
     local bw=(r.w-14)/#buttons
     for i,b in ipairs(buttons) do self:_button(rect(r.x+5+(i-1)*bw,r.y+4,bw-3,24),b[1],b[2]) end

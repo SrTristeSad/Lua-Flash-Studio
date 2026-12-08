@@ -123,3 +123,6 @@ No editor de cena narrativa, + Elemento > Animação lista cenas cinematográfic
 
 ## Editor 0.25 — jogo chama narrativa
 Em Eventos, crie uma regra e use + Chamar cena narrativa. Escolha diálogo/escolha/final e, opcionalmente, mapeie uma variável global da narrativa para uma do jogo. A sessão narrativa é isolada, o jogo fica suspenso e retorna ao chegar ao final. Esc cancela a chamada (sem resultado); eventos story.returned, story.cancelled e story.failed permitem reagir. Use eventos pontuais, não update incondicional, para evitar repetir chamadas. Limite de quatro níveis de chamadas; não há persistência do jogo suspenso, áudio da narrativa chamada ou incorporação arbitrária de nós. Branch RC1 intacta.
+
+## Editor 0.26 — acabamento de interface
+Eventos por listas: gatilhos, ações, nós, variáveis, tipos de valores e condições. Inspetor organizado em grupos, seleção de textura e pai sem digitar IDs, marcadores coloridos por tipo, timeline central e rótulos recortados. Estilo escuro azul/cinza inspirado no Godot, sem importar código ou ícones do Godot. Corrigida expectativa do teste 0.25: o frame que dispara a chamada termina antes da suspensão. Validação 0.26 pendente. Ainda não há verificação manual no Windows.

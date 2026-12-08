@@ -148,7 +148,9 @@ function M.install(Shell)
         self:_text(row.collapsed and "+" or "-",x+5,rr.y+7,"accent")
         self.hits[#self.hits+1]={r=expand,fn=function()self.treeCollapsed[id]=not self.treeCollapsed[id]end}
       end
-      local label=rect(x+19,rr.y,math.max(1,rr.x+rr.w-x-19),rr.h)
+      local tint=({Node2D={.50,.72,.94},Sprite2D={.51,.82,.62},AnimatedSprite2D={.73,.62,.94},SceneInstance={.50,.72,.94},Area2D={.89,.59,.63}})[row.kind] or {.88,.72,.47}
+      g.setColor(tint);g.rectangle("line",x+18,rr.y+9,10,10,2,2)
+      local label=rect(x+32,rr.y,math.max(1,rr.x+rr.w-x-32),rr.h)
       g.setScissor(label.x,label.y,label.w,label.h)
       self:_text(id,label.x+3,rr.y+1,o.enabled==false and "muted" or "text")
       self:_text(row.kind,label.x+3,rr.y+15,"muted");g.setScissor()
@@ -176,8 +178,8 @@ function M.install(Shell)
     if self:_isCinematic() and self.cinematicDock then
       local dockH=math.min(150,math.floor(area.h*.53))
       if dockH>=118 then
-        local dock=rect(area.x,area.y+area.h-dockH,area.w,dockH)
-        stage.h=stage.h-dockH-4;area.h=area.h-dockH-4
+        local dock=rect(stage.x,area.y+area.h-dockH,stage.w,dockH)
+        stage.h=stage.h-dockH-4
         self:_viewport(stage);self:_cinematicDockView(dock)
       else self:_viewport(stage) end
     else self:_viewport(stage) end

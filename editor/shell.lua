@@ -16,8 +16,8 @@ local Region=require("engine.activity_region")
 local Brush=require("editor.map_brush")
 local Shell={}
 Shell.__index=Shell
-local colors={bg={.075,.09,.12},panel={.12,.145,.18},bar={.15,.18,.23},button={.21,.25,.31},
-  selected={.34,.25,.56},text={.94,.94,.98},muted={.66,.66,.75},accent={.76,.63,.98},stage={.095,.11,.14}}
+local colors={bg={.09,.10,.13},panel={.15,.17,.21},bar={.19,.21,.26},button={.24,.27,.32},
+  selected={.19,.34,.49},text={.92,.94,.96},muted={.65,.70,.76},accent={.45,.73,.97},stage={.11,.13,.16}}
 local function inside(r,x,y) return r and x>=r.x and y>=r.y and x<r.x+r.w and y<r.y+r.h end
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
 function Shell.new(controller,options)
@@ -37,7 +37,8 @@ function Shell:_text(t,x,y,color)
 end
 function Shell:_button(r,label,fn,active)
   local g=self.g;g.setColor(colors[active and "selected" or "button"]);g.rectangle("fill",r.x,r.y,r.w,r.h,5,5)
-  g.setColor(colors.text);g.printf(label,r.x+3,r.y+math.max(2,(r.h-self.font:getHeight())/2),math.max(1,r.w-6),"center")
+  g.push("all");g.intersectScissor(r.x+2,r.y+1,math.max(1,r.w-4),math.max(1,r.h-2))
+  g.setColor(colors.text);g.printf(label,r.x+3,r.y+math.max(2,(r.h-self.font:getHeight())/2),math.max(1,r.w-6),"center");g.pop()
   self.hits[#self.hits+1]={r=r,fn=fn}
 end
 function Shell:_prompt(label,value,apply,multiline)
@@ -76,7 +77,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.25  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.26  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -137,37 +138,44 @@ function Shell:_inspector(r)
     if y>=top and y+26<=r.y+r.h then self:_button(rect(r.x+8,y,r.w-16,26),label,fn) end
     y=y+31
   end
+  local function section(label)
+    if y>=top and y+24<=r.y+r.h then self:_fill(rect(r.x+5,y,r.w-10,23),"bar");self:_text(label,r.x+12,y+4,"accent") end
+    y=y+28
+  end
   local function number(label,value,fn)
     button(label..": "..tostring(value),function()self:_prompt(label,value,function(text)
-      local n=tonumber(text);if n then fn(n) else self.c.status="Invalid number" end
+      local n=tonumber(text);if n then fn(n) else self.c.status="Número inválido" end
     end)end)
   end
   if o then
     self:_text(o.id,r.x+8,y,"accent");y=y+24
+    section("Transformação")
     for _,k in ipairs({"x","y","rotation","scaleX","scaleY"}) do
       local value=(o.transform or {})[k] or ((k=="scaleX" or k=="scaleY") and 1 or 0)
       button(k..": "..string.format("%.3f",value),function()
         self:_prompt(k,value,function(text)
           local n=tonumber(text)
-          if n then self.c:command("setTransform",s.scene,s.id,{[k]=n}) else self.c.status="Invalid number" end
+          if n then self.c:command("setTransform",s.scene,s.id,{[k]=n}) else self.c.status="Número inválido" end
         end)
       end)
     end
-    button(o.enabled==false and "Enable" or "Disable",function()self.c:command("setEnabled",s.scene,s.id,o.enabled==false)end)
+    section("Nó e recursos")
+    button(o.enabled==false and "Ativar" or "Desativar",function()self.c:command("setEnabled",s.scene,s.id,o.enabled==false)end)
     if o.instance then
       button("Instance: "..o.instance,function()
         self:_prompt("Source scene ID",o.instance,function(v)self.c:command("setSceneInstance",s.scene,s.id,v)end)
       end)
-      button("Edit source scene",function()self.c:select("scene",o.instance);self:_setTab("object")end)
+      button("Editar cena de origem",function()self.c:select("scene",o.instance);self:_setTab("object")end)
     else
-      button("Sprite",function() self:_prompt("Image/atlas asset ID (empty removes)",o.sprite and o.sprite.asset or "",function(id)
-        self.c:command("setSprite",s.scene,s.id,id~="" and {asset=id} or nil)
-      end)end)
+      button("Textura: "..(o.sprite and o.sprite.asset or "nenhuma"),function()
+        local scene,id=s.scene,s.id
+        self:_chooseAsset("Escolher textura","visual",function(asset)self.c:command("setSprite",scene,id,{asset=asset})end)
+      end)
+      if o.sprite then button("Remover textura",function()self.c:command("setSprite",s.scene,s.id,nil)end) end
     end
-    button("Parent",function()self:_prompt("Parent ID (empty = root)",o.parent or "",function(v)
-      self.c:command("setParent",s.scene,s.id,v~="" and v or nil)
-    end)end)
+    button("Pai: "..(o.parent or "raiz"),function()self:_chooseNodeParent()end)
     if o.sprite then
+      section("Sprite")
       local sp=o.sprite
       for _,k in ipairs({"layer","z","pivotX","pivotY"}) do
         local key=k;local default=(k=="pivotX" or k=="pivotY") and .5 or 0
@@ -196,8 +204,10 @@ function Shell:_inspector(r)
     if def.cinematics and def.cinematics[s.scene] then
       -- Cinematic compositions use visual nodes only.
     elseif not body then
-      button("+ Physics body",function()self.c:command("setBody",s.scene,s.id,{kind="dynamic",shape="box",width=32,height=32})end)
+      section("Física")
+      button("+ Corpo físico",function()self.c:command("setBody",s.scene,s.id,{kind="dynamic",shape="box",width=32,height=32})end)
     else
+      section("Física")
       button("Body: "..(body.kind or "dynamic"),function()self:_prompt("dynamic / static / kinematic",body.kind or "dynamic",function(v)
         self.c:command("patchBody",s.scene,s.id,{kind=v})
       end)end)
@@ -212,30 +222,31 @@ function Shell:_inspector(r)
       for _,k in ipairs({"sensor","fixedRotation","bullet"}) do local key=k
         button(k..": "..tostring(body[k]==true),function()self.c:command("patchBody",s.scene,s.id,{[key]=not body[key]})end)
       end
-      button("Remove body",function()self.c:command("setBody",s.scene,s.id,nil)end)
+      button("Remover corpo",function()self.c:command("setBody",s.scene,s.id,nil)end)
     end
-    button("Rename",function() self:_prompt("Object ID",o.id,function(id)
+    section("Gerenciar nó")
+    button("Renomear",function() self:_prompt("Nome do nó",o.id,function(id)
       local scene,old=s.scene,s.id
       if self.c:command("renameObject",scene,old,id) then self.c:select("object",id,scene) end
     end)end)
-    button("Delete",function()self.c:command("removeObject",s.scene,s.id,false)end)
+    button("Excluir",function()self.c:command("removeObject",s.scene,s.id,false)end)
   elseif def and s.kind=="scene" and def.scenes[s.id] then
     self:_text(s.id,r.x+8,y,"accent");y=y+24
     local cfg=def.scenes[s.id].config or {}
-    number("Width",cfg.width or 640,function(v)self.c:command("setSceneDimensions",s.id,v,cfg.height or 360)end)
-    number("Height",cfg.height or 360,function(v)self.c:command("setSceneDimensions",s.id,cfg.width or 640,v)end)
+    number("Largura",cfg.width or 640,function(v)self.c:command("setSceneDimensions",s.id,v,cfg.height or 360)end)
+    number("Altura",cfg.height or 360,function(v)self.c:command("setSceneDimensions",s.id,cfg.width or 640,v)end)
     if not (def.cinematics and def.cinematics[s.id]) then
     local physics=cfg.physics or {}
-    number("Gravity X",physics.gravityX or 0,function(v)self.c:command("setGravity",s.id,v,physics.gravityY or 980)end)
-    number("Gravity Y",physics.gravityY or 980,function(v)self.c:command("setGravity",s.id,physics.gravityX or 0,v)end)
-    button("Tilemap editor",function()self:_setTab("map")end)
-    button("Events / logic",function()self:_setTab("event")end)
-    button("Set as entry",function()self.c:command("setEntry","scene",s.id)end)
+    number("Gravidade X",physics.gravityX or 0,function(v)self.c:command("setGravity",s.id,v,physics.gravityY or 980)end)
+    number("Gravidade Y",physics.gravityY or 980,function(v)self.c:command("setGravity",s.id,physics.gravityX or 0,v)end)
+    button("Editar mapa",function()self:_setTab("map")end)
+    button("Eventos / lógica",function()self:_setTab("event")end)
+    button("Definir como início",function()self.c:command("setEntry","scene",s.id)end)
     end
     button("Rename",function()self:_prompt("Scene ID",s.id,function(id)
       local old=s.id;if self.c:command("renameScene",old,id) then self.c:select("scene",id)end
     end)end)
-    button("Delete",function()self.c:command("removeScene",s.id)end)
+    button("Excluir",function()self.c:command("removeScene",s.id)end)
   elseif def and s.kind=="asset" and def.assets[s.id] then
     self:_text(s.id,r.x+8,y,"accent");y=y+24
     self.g.setColor(colors.muted);self.g.printf(def.assets[s.id].path,r.x+8,y,r.w-16);y=y+48
@@ -257,7 +268,7 @@ function Shell:_inspector(r)
     button("Remove animation",function()self.c:command("removeAnimation",s.id)end)
   elseif def and s.kind=="node" and def.story and def.story.nodes[s.id] then
     self:_storyInspector(button,s.id,def.story.nodes[s.id],def)
-  else self:_text("Select an item",r.x+8,y,"muted") end
+  else self:_text("Selecione um item",r.x+8,y,"muted") end
   self.g.setScissor()
   self.inspectorMax=math.max(0,y+self.inspectorOffset-(r.y+r.h))
   self.inspectorOffset=math.min(self.inspectorOffset,self.inspectorMax)
@@ -633,78 +644,46 @@ function Shell:_assetThumb(d,name,r)
   local iw,ih=image:getDimensions();local scale=math.min(r.w/iw,r.h/ih)
   self.g.setColor(1,1,1,1);self.g.draw(image,r.x+(r.w-iw*scale)/2,r.y+(r.h-ih*scale)/2,0,scale,scale)
 end
-function Shell:_actionPrompt(apply,old)
-  self:_prompt("Ação: set / add / emit / enable / transform / play / call_story",old and old.op or "set",function(op)
-    local function ask(label,value,fn)self:_prompt(label,value,fn)end
-    if op=="set" or op=="add" then
-      ask("Variable",old and old.var or "score",function(var)
-        ask("Value (n: number, true/false, s: text)",old and old.value~=nil and Story.formatScalar(old.value) or "n:1",function(v)
-          apply({op=op,var=var,value=Story.scalar(v)})
-        end)
-      end)
-    elseif op=="call_story" then self:_chooseStoryCall(apply,old)
-    elseif op=="emit" then ask("Event",old and old.event or "custom",function(event)apply({op=op,event=event})end)
-    elseif op=="enable" or op=="transform" or op=="play" then
-      ask("Object ID",old and old.object or "",function(object)
-        if op=="enable" then ask("Enabled: true / false",old and old.value==false and "false" or "true",function(v)
-          assert(v=="true" or v=="false","invalid flag");apply({op=op,object=object,value=v=="true"})
-        end)
-        elseif op=="play" then ask("Animation clip",old and old.clip or "idle",function(v)apply({op=op,object=object,clip=v})end)
-        else ask("Property: x / y / rotation / scaleX / scaleY",old and old.property or "x",function(property)
-          ask("Value",old and old.value or 0,function(v)apply({op=op,object=object,property=property,value=assert(tonumber(v))})end)
-        end)end
-      end)
-    else error("Unknown action") end
-  end)
-end
 function Shell:_eventView(r)
   local d=self.c:definition();local id=self.c.sceneId
   local scene=d and d.scenes[id];self.eventRect=r
-  if not scene then self:_text("Select a 2D scene.",r.x+8,r.y+10,"muted");return end
+  if not scene then self:_text("Selecione uma cena 2D.",r.x+8,r.y+10,"muted");return end
   if self.eventScene~=id or self.eventDoc~=self.c:document() then self.eventScene=id;self.eventDoc=self.c:document();self.eventRule=nil;self.eventOffset=0 end
   local logic=scene.logic or {};local rules=logic.rules or {}
   local index=self.eventRule
   if index and not rules[index] then index=nil;self.eventRule=nil end
-  self:_text("EVENTS | "..id,r.x+8,r.y+5,"accent")
+  self:_text("EVENTOS | "..id,r.x+8,r.y+5,"accent")
   local items={}
   local function add(label,fn)items[#items+1]={label=label,fn=fn}end
   local function save(rule)self.c:command("setLogicRule",id,index,rule)end
   if index then
     local rule=rules[index]
     local function modify(fn)local copy=Data.decode(Data.encode(rule));fn(copy);save(copy)end
-    add("Back to rules",function()self.eventRule=nil;self.eventOffset=0 end)
-    add("When: "..rule.event,function()self:_prompt("Event",rule.event,function(v)modify(function(q)q.event=v end)end)end)
-    add("+ Condition",function()
-      self:_prompt("Variable","score",function(var)
-        self:_prompt("Operator: eq / ne / lt / le / gt / ge","eq",function(op)
-          self:_prompt("Value (n: / true / s:)","n:0",function(v)
-            modify(function(q)q.when=q.when or {};q.when[#q.when+1]={var=var,op=op,value=Story.scalar(v)}end)
-          end)
-        end)
-      end)
-    end)
+    add("Voltar às regras",function()self.eventRule=nil;self.eventOffset=0 end)
+    add("Quando: "..rule.event,function()self:_chooseEvent(function(v)modify(function(q)q.event=v end)end,rule.event)end)
+    add("+ Condição",function()self:_conditionPrompt(function(c)modify(function(q)q.when=q.when or {};q.when[#q.when+1]=c end)end)end)
     for i,c in ipairs(rule.when or {}) do local k=i
-      add("Remove condition "..i..": "..c.var.." "..c.op.." "..tostring(c.value),function()
+      add("Remover condição "..i..": "..c.var.." "..c.op.." "..tostring(c.value),function()
         modify(function(q)table.remove(q.when,k)end)
       end)
     end
-    add("+ Action",function()self:_actionPrompt(function(a)modify(function(q)q.actions[#q.actions+1]=a end)end)end)
+    add("+ Ação",function()self:_actionPrompt(function(a)modify(function(q)q.actions[#q.actions+1]=a end)end)end)
     add("+ Chamar cena narrativa",function()self:_chooseStoryCall(function(a)modify(function(q)q.actions[#q.actions+1]=a end)end)end)
     for i,a in ipairs(rule.actions) do local k=i
-      add("Edit action "..i..": "..a.op.." "..(a.var or a.object or a.event or ""),function()
+      add("Editar "..i..": "..self:_actionLabel(a),function()
         self:_actionPrompt(function(v)modify(function(q)q.actions[k]=v end)end,a)
       end)
-      add("Remove action "..i,function()modify(function(q)table.remove(q.actions,k)end)end)
+      add("Remover ação "..i,function()modify(function(q)table.remove(q.actions,k)end)end)
     end
-    add("Delete rule",function()if self.c:command("removeLogicRule",id,index) then self.eventRule=nil;self.eventOffset=0 end end)
+    add("Excluir regra",function()if self.c:command("removeLogicRule",id,index) then self.eventRule=nil;self.eventOffset=0 end end)
   else
-    add("+ Rule",function()self:_prompt("Event: start / update / input.pressed:ACTION / custom","start",function(v)
+    add("+ Regra",function()self:_chooseEvent(function(v)
       if self.c:command("setLogicRule",id,#rules+1,{event=v,actions={}}) then self.eventRule=#rules+1;self.eventOffset=0 end
     end)end)
-    add("+ Keyboard binding",function()self:_prompt("Action name","jump",function(action)
+    add("+ Tecla",function()self:_prompt("Action name","jump",function(action)
       self:_prompt("Key (e.g. space, left)","space",function(key)self.c:command("addKeyBinding",id,action,key)end)
     end)end)
-    add("+ Variable",function()self:_prompt("Variable name","score",function(key)
+    add("+ Variável",function()self:_prompt("Variable name","score",function(key)
       self:_prompt("Initial value (n: / true / s:)","n:0",function(v)self.c:command("setLogicVariable",id,key,Story.scalar(v))end)
     end)end)
     local cfg=scene.config or {}
@@ -720,7 +699,7 @@ function Shell:_eventView(r)
         end)
       end)
     end
-    add("+ Collision event",function()collision(#(cfg.collisions or {})+1)end)
+    add("+ Evento de colisão",function()collision(#(cfg.collisions or {})+1)end)
     for i,v in ipairs(cfg.collisions or {}) do local k=i;local old=v
       add("Collision "..v.a.." / "..v.b.." -> "..v.event,function()collision(k,old)end)
       add("Remove collision "..i,function()self.c:command("removeCollisionRule",id,k)end)
@@ -737,7 +716,7 @@ function Shell:_eventView(r)
       end
       if old.action then geometry(old.action) else self:_prompt("Touch action","jump",geometry) end
     end
-    add("+ Touch button",function()touch()end)
+    add("+ Controle de toque",function()touch()end)
     for _,v in ipairs(cfg.controls or {}) do local old=v
       add("Touch: "..v.action,function()touch(old)end)
       add("Remove touch: "..v.action,function()self.c:command("removeTouchControl",id,old.action)end)
@@ -949,7 +928,7 @@ end
 function Shell:_mapView(r)
   local d=self.c:definition();local sceneId=self.c.sceneId;local s=d and d.scenes[sceneId]
   self.mapGrid=nil
-  if not s then self:_text("Select a 2D scene.",r.x+8,r.y+8,"muted");return end
+  if not s then self:_text("Selecione uma cena 2D.",r.x+8,r.y+8,"muted");return end
   local cfg=s.config or {};local name=cfg.map;local m=name and d.maps[name]
   local function newMap()
     self:_prompt("Map ID","map",function(id)
@@ -1408,4 +1387,5 @@ require("editor.studio_elements").install(Shell)
 require("editor.studio_library").install(Shell)
 require("editor.studio_2d").install(Shell)
 require("editor.studio_cinematic").install(Shell)
+require("editor.studio_event_tools").install(Shell)
 return Shell

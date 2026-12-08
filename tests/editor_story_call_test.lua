@@ -23,6 +23,9 @@ p:update(.01);local original=p.scene;local ticks=original.logic.variables.ticks
 p:dispatch("keypressed","space");p:update(.01)
 assert(p.storyCall and p.scene==original)
 local child=p.storyCall.player
+-- The triggering rule and update finish in the same frame before suspension.
+assert(original.logic.variables.ticks==ticks+1)
+ticks=original.logic.variables.ticks
 p:update(.1);assert(original.logic.variables.ticks==ticks)
 p:resize(800,450);assert(child.width==800);p:draw()
 p:dispatch("keypressed","space");p:dispatch("keypressed","space");p:update(.01)
