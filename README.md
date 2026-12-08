@@ -2,6 +2,14 @@
 
 Engine de visual novels em Lua com ferramentas 2D avançadas para animações e minijogos opcionais. Baseada no Lua-Flash original, que permanece independente e intacto.
 
+## Alpha 1 — Editor 0.31 (candidato de teste)
+
+Base de código validada: [branch alpha-1](https://github.com/SrTristeSad/Lua-Flash-Studio/tree/alpha-1), commit `86a150d7f75687f57c57d39d601ad755dd83af93`. [CI 47968606455 aprovado](https://github.com/SrTristeSad/Lua-Flash-Studio/actions/runs/47968606455), incluindo LÖVE real, execução do pacote .love e do ZIP extraído e checksums.
+
+[Baixar artefato de teste](https://github.com/SrTristeSad/Lua-Flash-Studio/actions/runs/47968606455/artifacts/16125604390) (login GitHub pode ser necessário; expira em 8 de março de 2027). Extraia o artefato e depois o ZIP Windows; execute Editor.bat, Demo.bat ou Sample.bat. Requer LÖVE 11.5. Não inclui instalador nem executável independente. Consulte [checklist Windows](docs/ALPHA_1_WINDOWS.md).
+
+Aprovação automatizada não equivale a homologação manual do Windows. A branch alpha-1 preserva o candidato; main continua disponível para desenvolvimento. Não é uma GitHub Release pública nem uma versão comercial.
+
 ## Core 1.0 RC1 — candidato de desenvolvimento
 
 Base validada: Core 0.9.20, commit `6b3c70a`, preservado na [branch core-1.0-rc1](https://github.com/SrTristeSad/Lua-Flash-Studio/tree/core-1.0-rc1). [CI aprovado](https://github.com/SrTristeSad/Lua-Flash-Studio/actions/runs/47936096514). Ainda não é 1.0 final nem uma release comercial.

@@ -1,5 +1,5 @@
 # Lua-Flash Studio — Alpha 1
-Status: implementation started from editor 0.20 (CI 47961947844 passed).
+Status: Alpha 1 test candidate consolidated at editor 0.31; automated gate passed (CI 47968606455). Windows manual verification pending. Frozen-by-convention branch alpha-1 points to 86a150d7f75687f57c57d39d601ad755dd83af93.
 Goal: a creator can author a visual novel and call reusable 2D scenes and cinematic animations without needing to program the normal workflow. No genre templates required. Keep Lua/LÖVE and preserve the frozen core-1.0-rc1 branch.
 
 ## Implementation sequence
@@ -39,6 +39,13 @@ Goal: a creator can author a visual novel and call reusable 2D scenes and cinema
 
 - 0.29: step 8 started with playable Estação de sinal sample, bundled original PNG, declarative HUD/input and result branches, editable local copy with no overwrite, CLI and Windows batch arguments, installer and real LÖVE smoke tests. CI 47967739279 failed in real LÖVE graphics smoke: assets directory omitted from temporary test directory; Lua and physics checks passed. Windows manual checklist and final release gate pending. A failed partial install may require manual recovery; no automatic deletion.
 
-- 0.30: fixed graphics test asset staging; real LÖVE editor smoke now opens the installed sample and preflights its PNG. Added reproducible source packages (.love and Windows ZIP), explicit Windows shortcuts, and manual checklist. CI builds and uploads packages only after tests pass. No bundled LÖVE executable, release/tag or manual Windows approval; CI pending.
+- 0.30: fixed graphics test asset staging; real LÖVE editor smoke now opens the installed sample and preflights its PNG. Added reproducible source packages (.love and Windows ZIP), explicit Windows shortcuts, and manual checklist. CI builds and uploads packages only after tests pass. No bundled LÖVE executable, release/tag or manual Windows approval; CI 47968482351 passed.
 
-- 0.31: added bounded packaged-application diagnostic for cinematic timing, mouse HUD controls, win/lose/skip routes and cleanup, with no project or save writes. CI runs both the actual .love and extracted Windows ZIP and verifies SHA-256 checksums before upload. 0.30 CI still running at preparation time (47968482351); 0.31 CI pending. Windows manual gate remains pending.
+- 0.31: added bounded packaged-application diagnostic for cinematic timing, mouse HUD controls, win/lose/skip routes and cleanup, with no project or save writes. CI runs both the actual .love and extracted Windows ZIP and verifies SHA-256 checksums before upload. CI 47968606455 passed, including packaging, packaged application checks and upload. Windows manual gate remains pending.
+
+## Candidate handoff
+- Baseline branch: alpha-1, exact commit 86a150d7f75687f57c57d39d601ad755dd83af93. Branch is preserved by convention, not a protected ref or tag.
+- Core RC1 remains at 6b3c70ac9886b15ea9b0fd151a596bc75d1ea5cf.
+- Artifact: lua-flash-studio-alpha-0.31 (16125604390), available on the successful CI run. Includes Windows source ZIP, .love and SHA256SUMS.txt; expiration 2027-03-08. No standalone Windows executable.
+- Manual Windows checklist and low-end hardware measurements pending; no claim of production readiness, full visual authoring coverage or public release. Do not move the tested baseline for routine development.
+- Next work should prioritize creator-reported defects and remaining visual authoring gaps, especially HUD and reusable game-scene workflows, rather than expand core scope without a decision.
