@@ -135,3 +135,6 @@ Adicionado `lua tests/editor_alpha_flow_test.lua` (Lua 5.1/5.4 no CI). Exercita 
 
 ## Editor 0.29 — demonstração Alpha 1
 Execute `love . --alpha-demo` para jogar Estação de sinal: diálogo, animação, escolha e desafio 2D. Use Espaço/Enter para avançar, 1/2 para escolher, seta direita para mover e Enter para confirmar (ou os botões na tela). `Editor.bat --alpha-sample` ou `love . --editor --alpha-sample` instala uma cópia editável no armazenamento local, ou reabre a existente sem sobrescrever alterações. Arte original simples incluída. Sem checkpoints durante cenas declarativas; não é uma release final. CI 0.28 aprovado; CI 0.29 e Windows manual pendentes.
+
+## Editor 0.30 — preparação da Alpha
+Corrigida a cópia de assets no teste gráfico (CI 0.29 falhou por arquivo ausente no ambiente temporário). `Editor.bat` abre o editor, `Demo.bat` joga a demonstração e `Sample.bat` abre a cópia editável. Requer LÖVE 11.5 instalado. `python scripts/package_alpha.py` gera `.love` e ZIP de código em `dist/`; o CI publica os dois como artefatos após aprovação dos testes. Não inclui executável do LÖVE nem é instalador autônomo. [Checklist Windows](docs/ALPHA_1_WINDOWS.md). CI 0.30 e teste manual pendentes; nenhuma release final criada.

@@ -1,18 +1,14 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if exist "%ProgramFiles%\LOVE\love.exe" (
-  "%ProgramFiles%\LOVE\love.exe" . --editor %*
-  exit /b %errorlevel%
+set "LOVE_EXE="
+if exist "%ProgramFiles%\LOVE\love.exe" set "LOVE_EXE=%ProgramFiles%\LOVE\love.exe"
+if not defined LOVE_EXE if exist "%ProgramFiles(x86)%\LOVE\love.exe" set "LOVE_EXE=%ProgramFiles(x86)%\LOVE\love.exe"
+if not defined LOVE_EXE for /f "delims=" %%I in ('where love.exe 2^>nul') do if not defined LOVE_EXE set "LOVE_EXE=%%I"
+if not defined LOVE_EXE (
+  echo Instale o LOVE 11.5: https://love2d.org/
+  pause
+  exit /b 1
 )
-if exist "%ProgramFiles(x86)%\LOVE\love.exe" (
-  "%ProgramFiles(x86)%\LOVE\love.exe" . --editor %*
-  exit /b %errorlevel%
-)
-where love.exe >nul 2>nul
-if not errorlevel 1 (
-  love.exe . --editor %*
-  exit /b %errorlevel%
-)
-echo Instale o LOVE 11.5: https://love2d.org/
-pause
+"%LOVE_EXE%" . --editor %*
+exit /b %errorlevel%

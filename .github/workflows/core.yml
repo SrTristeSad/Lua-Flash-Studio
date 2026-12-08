@@ -71,7 +71,7 @@ jobs:
         run: |
           sudo apt-get install -y xvfb xauth
           tempdir=$(mktemp -d)
-          cp -r engine examples "$tempdir/"
+          cp -r engine examples assets "$tempdir/"
           cp tests/love_graphics/*.lua "$tempdir/"
           timeout 60 xvfb-run -a love "$tempdir"
 
@@ -81,3 +81,14 @@ jobs:
           cp -r engine editor examples assets "$tempdir/"
           cp tests/love_editor/*.lua "$tempdir/"
           timeout 60 xvfb-run -a love "$tempdir"
+
+      - name: Build Alpha distribution
+        run: python3 scripts/package_alpha.py
+      - name: Upload tested Alpha package
+        uses: actions/upload-artifact@v4
+        with:
+          name: lua-flash-studio-alpha-0.30
+          path: |
+            dist/Lua-Flash-Studio-Alpha-0.30.love
+            dist/Lua-Flash-Studio-Alpha-0.30-Windows.zip
+          if-no-files-found: error
