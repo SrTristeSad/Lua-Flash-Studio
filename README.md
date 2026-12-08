@@ -108,3 +108,6 @@ Edite personagem e fala em um formulário único (Tab alterna campo, Ctrl+Enter 
 
 ## Editor 0.20 — estúdio 2D
 O jogo 2D abre com palco, lista de objetos e propriedades recolhidas. Barra inferior alterna Objetos, Mapas, Eventos, Propriedades e Testar. + Objeto permite escolher imagem, animação de sprites, objeto vazio ou instância de composição. Opções do objeto permitem renomear, trocar imagem, ativar/desativar e remover. A engine permanece intacta; editor de eventos ainda usa formulários técnicos e timeline cinematográfica ainda não foi desenvolvida.
+
+## Editor 0.21 — árvore de nós (Alpha 1, etapa 1)
+O estúdio 2D usa hierarquia expansível, raiz selecionável, tipos derivados dos componentes e inspetor. + Adicionar nó cria Node2D, Sprite2D, AnimatedSprite2D, SceneInstance e corpos/sensores suportados. Corpos físicos devem ficar na raiz; outros nós podem ser filhos. Alterar pai mantém transformação local. Veja docs/ALPHA_1_PLAN.md para o roteiro até a versão de teste. Não é uma implementação da API Godot. Cinemática e integração avançada ainda pendentes.

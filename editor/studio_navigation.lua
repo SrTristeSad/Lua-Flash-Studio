@@ -10,7 +10,7 @@ function Nav.install(Shell)
     self.homeOffset=0;self.view=nil;self.markers={};self.inspectorRect=nil;self.storyStage:clear()
   end
   function Shell:_openItem(kind,id)
-    self:_setTab(kind);self.advanced=false
+    self:_setTab(kind);self.advanced=kind=="scene"
     if kind=="node" then self.storyMode="stage" end
     self.c:select(kind,id,self.c.sceneId)
   end
@@ -68,7 +68,7 @@ function Nav.install(Shell)
     elseif self.tab=="asset" then
       items={{"História",function()self:goHome()end},{"Importar",function()self.c.status="Arraste PNG, JPG, OGG, WAV ou MP3 para a janela."end}}
     else
-      items={{"História",function()self:goHome()end},{"Objetos",function()self:_enter2D("object")end,self.tab=="object" or self.tab=="scene"},{"Mapas",function()self:_enter2D("map")end,self.tab=="map"},{"Eventos",function()self:_enter2D("event")end,self.tab=="event"},{"Propriedades",function()self.advanced=not self.advanced;if self.tab~="object" and self.c.sceneId then self.c:select("scene",self.c.sceneId)end end,self.advanced},{"Testar",function()self:_preview(true)end}}
+      items={{"História",function()self:goHome()end},{"Nós",function()self:_enter2D("object")end,self.tab=="object" or self.tab=="scene"},{"Mapas",function()self:_enter2D("map")end,self.tab=="map"},{"Eventos",function()self:_enter2D("event")end,self.tab=="event"},{"Propriedades",function()self.advanced=not self.advanced;if self.tab~="object" and self.c.sceneId then self.c:select("scene",self.c.sceneId)end end,self.advanced},{"Testar",function()self:_preview(true)end}}
     end
     local bw=(w-20-(#items-1)*6)/#items
     for i,t in ipairs(items) do self:_button(rect(10+(i-1)*(bw+6),h-63,bw,34),t[1],t[2],t[3]) end

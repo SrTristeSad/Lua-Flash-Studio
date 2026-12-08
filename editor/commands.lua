@@ -62,6 +62,29 @@ function C.addObject(doc,sceneId,definition)
     s.objects[#s.objects+1]=copy(definition)
   end)
 end
+-- Node presets are a UI-level mapping to existing validated components.
+function C.addTypedNode(doc,sceneId,name,kind,parent,resource)
+  return doc:edit("Add scene node",function(d)
+    local s=scene(d,sceneId);freeObject(s,name)
+    if parent then object(s,parent) end
+    local cfg=s.config or {}
+    local o={id=name,parent=parent,transform={x=parent and 0 or (cfg.width or 640)/2,y=parent and 0 or (cfg.height or 360)/2}}
+    if kind=="Sprite2D" then
+      local a=record(d.assets,resource);assert(a.kind=="image" or a.kind=="atlas","image required")
+      o.sprite={asset=resource}
+    elseif kind=="AnimatedSprite2D" then
+      local a=record(d.animations,resource);o.sprite={asset=a.asset,animation=resource}
+    elseif kind=="SceneInstance" then
+      scene(d,resource);o.instance=resource
+    elseif kind=="RigidBody2D" or kind=="StaticBody2D" or kind=="KinematicBody2D" or kind=="Area2D" then
+      assert(not parent,"physics bodies must be scene roots")
+      s.config=s.config or {};s.config.physics=s.config.physics or {};s.config.bodies=s.config.bodies or {}
+      local k=kind=="RigidBody2D" and "dynamic" or kind=="StaticBody2D" and "static" or "kinematic"
+      s.config.bodies[name]={kind=k,shape="box",width=32,height=32,sensor=kind=="Area2D"}
+    else assert(kind=="Node2D","unsupported node type") end
+    s.objects[#s.objects+1]=o
+  end)
+end
 -- Stable topological order, preserving original order whenever possible.
 local function orderObjects(s)
   local pending,ordered,seen={}, {}, {}

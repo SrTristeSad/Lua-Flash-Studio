@@ -1,0 +1,24 @@
+# Lua-Flash Studio — Alpha 1
+Status: implementation started from editor 0.20 (CI 47961947844 passed).
+Goal: a creator can author a visual novel and call reusable 2D scenes and cinematic animations without needing to program the normal workflow. No genre templates required. Keep Lua/LÖVE and preserve the frozen core-1.0-rc1 branch.
+
+## Implementation sequence
+1. Node workspace: a real hierarchy, supported node presets, parent selection, scene root, viewport and inspector. Preserve manifest compatibility; node type is inferred from components rather than inventing an unsupported runtime class. Root-only physics limitation must be visible.
+2. Shared animation and game workspace: separate cinematic scene collection from sprite clips and 2D games; design validated, version-compatible storage, scene references, reuse the node tree and inspector.
+3. Cinematic timeline: time-based tracks for transforms, visibility, sprite properties; keyframe editing, seeking, playback, interpolation and deterministic runtime. Start with position, rotation and scale; audio/camera/opacity only when backed by working runtime and tested. No MP4 export dependency.
+4. VN integration: choose cinematic scene or playable 2D scene from lists; play to completion or open optional activity, return to exact story position; allow reuse of scene compositions. Reuse existing sprite animation support.
+5. Communication: explicit completion/result and narrative route selection. Define guarded scene calls from 2D and return behavior; test nested calls, cancellation and invalid references before exposing them.
+6. UI polish: context-based properties, readable icons/labels, resource pickers, event authoring, small-window layout, consistent shortcuts. Only show working controls.
+7. Stability: save/reopen, undo/redo, rejected invalid edits, project isolation, existing project compatibility, preview cleanup, malformed references; automated Lua 5.1/5.4 and real LÖVE checks. Evaluate low-end PC performance using measurements, not assumed targets.
+8. Alpha packaging: Windows launcher, small genre-neutral sample with VN choices, animated cutscene, interactive 2D scene and result-based branch; manual Windows checklist; published version/commit and test status.
+
+## Acceptance gate
+- A new project can be made from the UI; create/import a sprite, create a child node, edit transforms, preview and save/reopen.
+- Build a cinematic scene with at least two tracks, keyframes and playback; call it from VN and continue.
+- Create a 2D interaction using existing controls/events, call it from VN, return a result, choose a route. Scene/node reuse is validated.
+- No broken links, no fabricated node types or inaccessible core tools. Existing projects continue opening; frozen RC unchanged.
+- CI green, manual Windows workflow verified or explicitly marked pending. Alpha is not a production release.
+
+## Progress
+- 0.20: prior focused 2D workspace; CI passed.
+- 0.21: step 1 node hierarchy/presets/inspector, tests added. CI pending. Steps 2–8 not complete.
