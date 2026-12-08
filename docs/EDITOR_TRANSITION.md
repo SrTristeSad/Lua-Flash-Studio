@@ -75,3 +75,6 @@ Seletores reutilizáveis de recurso/anim/clip/alvo/jogo/modo, menu + Elemento na
 
 ## Editor 0.19
 Formulário de fala com dois campos e commit único, biblioteca visual filtrável, importação contextual de imagem estática para palco; importação e aplicação são transações separadas. Teste gráfico LÖVE cobre editar/cancelar, biblioteca e navegação. CI 0.18 aprovado 47961081555; 0.19 pendente. Não altera runtime, formato ou timeline.
+
+## Editor 0.20 — espaço 2D focado
+Palco e lista de objetos com miniaturas; painel técnico opcional, seleção de cenas por lista, criação de objetos por recursos existentes em transação única, navegação contextual para mapa/eventos e teste. Smoke LÖVE ampliado. CI 0.19 aprovado 47961526646; 0.20 pendente. Não altera runtime, manifesto ou branch RC1.

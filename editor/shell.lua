@@ -44,7 +44,7 @@ function Shell:_prompt(label,value,apply,multiline)
   self.modal=Buffer.new(tostring(value or ""),multiline and 65536 or 256)
   self.modal.label=label;self.modal.apply=apply;self.modal.multiline=multiline==true
 end
-function Shell:_setTab(tab) self.dialogueForm=nil;self.elementPicker=nil;self.screen="editor";self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
+function Shell:_setTab(tab) self.objectListRect=nil;self.dialogueForm=nil;self.elementPicker=nil;self.screen="editor";self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
     if self.c:create(id,id,kind) then self:goHome() end
@@ -76,7 +76,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.19  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.20  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -1093,8 +1093,8 @@ function Shell:_viewport(r)
     self.markers[#self.markers+1]={id=o.id,x=x,y=y}
   end
   self.g.setScissor()
-  local items={{"Move","move"},{"Rotate","rotate"},{"Scale","scale"},{"Snap","snap"},{"Fit","fit"},{"Anim","animate"},{"Hitbox","hitbox"}}
-  local bw=math.min(60,(r.w-8)/#items-2)
+  local items={{"Mover","move"},{"Girar","rotate"},{"Escala","scale"},{"Grade","snap"},{"Ajustar","fit"},{"Animar","animate"},{"Colisão","hitbox"}}
+  local bw=math.min(82,(r.w-8)/#items-2)
   for i,t in ipairs(items) do
     local mode=t[2]
     self:_button(rect(r.x+4+(i-1)*(bw+2),r.y+1,bw,24),t[1],function()
@@ -1120,6 +1120,7 @@ function Shell:draw()
     if self.elementPicker then self:_chooseView(stage)
     elseif self.screen=="home" or self.screen=="projects" then self:_studioHome(stage)
     elseif self.tab=="asset" then self:_libraryView(stage)
+    elseif self:_is2D() then stage=self:_2dWorkspace(stage)
     elseif (self.tab=="node" or self.tab=="animation") and not self.advanced then
       self.inspectorRect=nil;self.browser=nil;self:_viewport(stage)
     else
@@ -1361,6 +1362,8 @@ function Shell:wheel(y,x,mouseY)
     self.eventOffset=math.max(0,(self.eventOffset or 0)-math.floor(y*3))
   elseif self.tab=="animation" and x and inside(self.timelineRect,x,mouseY) then
     self.timeline.offset=math.max(0,(self.timeline.offset or 0)-math.floor(y*3))
+  elseif self:_is2D() and x and inside(self.objectListRect,x,mouseY) then
+    self.offset=math.max(0,(self.offset or 0)-math.floor(y*3))
   elseif x and inside(self.inspectorRect,x,mouseY) then
     self.inspectorOffset=math.max(0,math.min(self.inspectorMax or 0,self.inspectorOffset-y*62))
   elseif x and self.view and inside(self.view.clip,x,mouseY) then
@@ -1390,4 +1393,5 @@ end
 require("editor.studio_navigation").install(Shell)
 require("editor.studio_elements").install(Shell)
 require("editor.studio_library").install(Shell)
+require("editor.studio_2d").install(Shell)
 return Shell

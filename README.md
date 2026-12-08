@@ -105,3 +105,6 @@ Na cena, + Elemento abre lista de cenário, personagem, diálogo, escolhas, anim
 
 ## Editor 0.19 — diálogo e biblioteca
 Edite personagem e fala em um formulário único (Tab alterna campo, Ctrl+Enter aplica, Esc cancela), sem modificar o documento até confirmar. Recursos em grade com filtros e miniaturas, renomear/remover protegido. Ao arrastar imagem enquanto escolhe cenário, personagem ou expressão, importa e aplica na cena. Atlas permanece disponível pela biblioteca. Núcleo preservado; edição cinematográfica ainda pendente.
+
+## Editor 0.20 — estúdio 2D
+O jogo 2D abre com palco, lista de objetos e propriedades recolhidas. Barra inferior alterna Objetos, Mapas, Eventos, Propriedades e Testar. + Objeto permite escolher imagem, animação de sprites, objeto vazio ou instância de composição. Opções do objeto permitem renomear, trocar imagem, ativar/desativar e remover. A engine permanece intacta; editor de eventos ainda usa formulários técnicos e timeline cinematográfica ainda não foi desenvolvida.
