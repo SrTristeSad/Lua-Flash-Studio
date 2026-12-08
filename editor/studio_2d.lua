@@ -6,20 +6,27 @@ local function sorted(t)local a={};for k in pairs(t or {}) do a[#a+1]=k end;tabl
 local modes={scene=true,object=true,map=true,event=true}
 function M.install(Shell)
   function Shell:_is2D()return modes[self.tab]==true end
+  function Shell:_isCinematic()
+    local d=self.c:definition();return d and d.cinematics and d.cinematics[self.c.sceneId]~=nil or false
+  end
   function Shell:_enter2D(mode)
     local d=self.c:definition()
     if not d or not d.scenes[self.c.sceneId] then self.c.status="Crie um jogo 2D na História.";return end
+    if self:_isCinematic() and (mode=="map" or mode=="event") then self.c.status="Use uma cena de jogo 2D para mapas e eventos.";return end
     self:_setTab(mode)
     if mode~="object" then self.c:select("scene",self.c.sceneId) end
   end
   function Shell:_choose2DScene()
     local d=self.c:definition();local items={}
+    local cinematic=self:_isCinematic()
     for _,id in ipairs(sorted(d.scenes)) do local key=id
-      items[#items+1]={title=key,sub=#d.scenes[key].objects.." objetos",fn=function()
-        self.c:select("scene",key);self:_setTab("object")
-      end}
+      if (d.cinematics and d.cinematics[key]~=nil or false)==cinematic then
+        items[#items+1]={title=key,sub=#d.scenes[key].objects.." nós",fn=function()
+          self.c:select("scene",key);self:_setTab("object")
+        end}
+      end
     end
-    self:_choose("Escolher jogo / cena 2D",items,"Crie um jogo 2D na História.")
+    self:_choose(cinematic and "Escolher cena de animação" or "Escolher jogo 2D",items,"Crie uma cena na História.")
   end
   function Shell:_add2DObject(asset,source,animation)
     local scene=self.c.sceneId;local d=self.c:definition();local s=d and d.scenes[scene]
@@ -71,15 +78,15 @@ function M.install(Shell)
       {title="SceneInstance",sub="Instância de composição visual",fn=function()
         local choices={}
         for _,id in ipairs(sorted(d.scenes)) do local key=id
-          if key~=scene then choices[#choices+1]={title=key,sub="Composição visual",fn=function()make("SceneInstance",key)end} end
+          if key~=scene and not (d.scenes[key].logic or (function() for k in pairs(d.scenes[key].config or {}) do if k~="width" and k~="height" then return true end end return false end)()) then choices[#choices+1]={title=key,sub="Composição visual",fn=function()make("SceneInstance",key)end} end
         end
         self:_choose("Escolher composição",choices,"Crie outra cena visual.")
       end}
     }
-    for _,v in ipairs({{"StaticBody2D","Corpo estático"},{"RigidBody2D","Corpo dinâmico"},{"KinematicBody2D","Corpo cinemático"},{"Area2D","Sensor de colisão"}}) do
+    if not self:_isCinematic() then for _,v in ipairs({{"StaticBody2D","Corpo estático"},{"RigidBody2D","Corpo dinâmico"},{"KinematicBody2D","Corpo cinemático"},{"Area2D","Sensor de colisão"}}) do
       local k=v[1]
       items[#items+1]={title=k,sub=v[2].." · raiz da cena",fn=function()make(k,nil,true)end}
-    end
+    end end
     self:_choose(parent and ("Adicionar nó em "..parent) or "Adicionar nó na cena",items)
   end
   function Shell:_chooseNodeParent()
@@ -155,7 +162,7 @@ function M.install(Shell)
     self:_fill(r,"stage")
     local header=rect(r.x,r.y,r.w,36)
     self:_fill(header,"bar")
-    self:_text("Jogo 2D  /  "..(self.c.sceneId or "Nenhuma cena"),r.x+12,r.y+10,"accent")
+    self:_text((self:_isCinematic() and "Animação  /  " or "Jogo 2D  /  ")..(self.c.sceneId or "Nenhuma cena"),r.x+12,r.y+10,"accent")
     self:_button(rect(r.x+r.w-132,r.y+4,124,28),"Trocar cena",function()self:_choose2DScene()end)
     local area=rect(r.x,r.y+38,r.w,r.h-38)
     local inspector=self.advanced and math.min(232,math.floor(area.w*.28)) or 0

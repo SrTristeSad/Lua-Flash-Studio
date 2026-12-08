@@ -36,13 +36,24 @@ end
 function C.addScene(doc,name)
   return doc:edit("Add scene",function(d) vacant(d.scenes,name);d.scenes[name]={objects={}} end)
 end
+function C.addCinematic(doc,name)
+  return doc:edit("Create cinematic scene",function(d)
+    vacant(d.scenes,name)
+    d.scenes[name]={objects={},config={width=960,height=540}}
+    d.cinematics=d.cinematics or {};d.cinematics[name]={duration=5}
+  end)
+end
 function C.duplicateScene(doc,source,name)
-  return doc:edit("Duplicate scene",function(d) vacant(d.scenes,name);d.scenes[name]=copy(scene(d,source)) end)
+  return doc:edit("Duplicate scene",function(d)
+    vacant(d.scenes,name);d.scenes[name]=copy(scene(d,source))
+    if d.cinematics and d.cinematics[source] then d.cinematics[name]=copy(d.cinematics[source]) end
+  end)
 end
 function C.renameScene(doc,old,new)
   return doc:edit("Rename scene",function(d)
     if rename(d.scenes,old,new) then
       if d.entry.kind=="scene" and d.entry.id==old then d.entry.id=new end
+      if d.cinematics and d.cinematics[old] then rename(d.cinematics,old,new) end
       for _,s in pairs(d.scenes) do for _,o in ipairs(s.objects) do if o.instance==old then o.instance=new end end end
       for _,v in pairs(d.games) do if type(v)=="table" and v.scene==old then v.scene=new end end
     end
@@ -54,6 +65,7 @@ function C.removeScene(doc,name)
     scene(d,name);assert(d.entry.kind~="scene" or d.entry.id~=name,"cannot remove entry scene")
     for _,s in pairs(d.scenes) do for _,o in ipairs(s.objects) do assert(o.instance~=name,"scene is instanced") end end
     d.scenes[name]=nil
+    if d.cinematics then d.cinematics[name]=nil;if not next(d.cinematics) then d.cinematics=nil end end
   end)
 end
 function C.addObject(doc,sceneId,definition)

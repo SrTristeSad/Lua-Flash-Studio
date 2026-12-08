@@ -111,3 +111,6 @@ O jogo 2D abre com palco, lista de objetos e propriedades recolhidas. Barra infe
 
 ## Editor 0.21 — árvore de nós (Alpha 1, etapa 1)
 O estúdio 2D usa hierarquia expansível, raiz selecionável, tipos derivados dos componentes e inspetor. + Adicionar nó cria Node2D, Sprite2D, AnimatedSprite2D, SceneInstance e corpos/sensores suportados. Corpos físicos devem ficar na raiz; outros nós podem ser filhos. Alterar pai mantém transformação local. Veja docs/ALPHA_1_PLAN.md para o roteiro até a versão de teste. Não é uma implementação da API Godot. Cinemática e integração avançada ainda pendentes.
+
+## Editor 0.22 — cenas de animação
++ Nova animação cria uma composição 2D cinematográfica com árvore de nós, palco e inspetor compartilhados. Animações de sprites continuam em seção própria. Cenas cinematográficas são separadas de jogos 2D, sem física/eventos/mapas, e podem ser reutilizadas como composição visual estática. O manifesto aceita metadados opcionais; projetos antigos continuam compatíveis com a versão nova. Testar palco ainda não executa uma timeline cinematográfica. A branch core-1.0-rc1 permanece intacta.

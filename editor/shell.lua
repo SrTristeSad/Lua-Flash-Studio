@@ -76,7 +76,7 @@ function Shell:_toolbar()
   }
   self:_fill(rect(0,0,self.width,64),"bar")
   local d=self.c:document();local def=self.c:definition()
-  self:_text("Lua-Flash Studio 0.21  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
+  self:_text("Lua-Flash Studio 0.22  |  "..(def and def.title or "No project")..(d and d:isDirty() and " *" or ""),10,5)
   local bw=math.min(85,(self.width-16)/#items-4)
   for i,v in ipairs(items) do self:_button(rect(8+(i-1)*(bw+4),30,bw,27),v[1],v[2]) end
 end
@@ -193,7 +193,9 @@ function Shell:_inspector(r)
       end
     end
     local cfg=def.scenes[s.scene].config or {};local body=(cfg.bodies or {})[s.id]
-    if not body then
+    if def.cinematics and def.cinematics[s.scene] then
+      -- Cinematic compositions use visual nodes only.
+    elseif not body then
       button("+ Physics body",function()self.c:command("setBody",s.scene,s.id,{kind="dynamic",shape="box",width=32,height=32})end)
     else
       button("Body: "..(body.kind or "dynamic"),function()self:_prompt("dynamic / static / kinematic",body.kind or "dynamic",function(v)
@@ -222,12 +224,14 @@ function Shell:_inspector(r)
     local cfg=def.scenes[s.id].config or {}
     number("Width",cfg.width or 640,function(v)self.c:command("setSceneDimensions",s.id,v,cfg.height or 360)end)
     number("Height",cfg.height or 360,function(v)self.c:command("setSceneDimensions",s.id,cfg.width or 640,v)end)
+    if not (def.cinematics and def.cinematics[s.id]) then
     local physics=cfg.physics or {}
     number("Gravity X",physics.gravityX or 0,function(v)self.c:command("setGravity",s.id,v,physics.gravityY or 980)end)
     number("Gravity Y",physics.gravityY or 980,function(v)self.c:command("setGravity",s.id,physics.gravityX or 0,v)end)
     button("Tilemap editor",function()self:_setTab("map")end)
     button("Events / logic",function()self:_setTab("event")end)
     button("Set as entry",function()self.c:command("setEntry","scene",s.id)end)
+    end
     button("Rename",function()self:_prompt("Scene ID",s.id,function(id)
       local old=s.id;if self.c:command("renameScene",old,id) then self.c:select("scene",id)end
     end)end)

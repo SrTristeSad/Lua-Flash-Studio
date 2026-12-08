@@ -213,7 +213,7 @@ function Project:story()
 end
 function Project.new(definition)
   local d=clone(definition)
-  fields(d,{version=true,id=true,title=true,entry=true,assets=true,animations=true,scenes=true,maps=true,story=true,games=true,catalog=true,presentation=true})
+  fields(d,{version=true,id=true,title=true,entry=true,assets=true,animations=true,scenes=true,maps=true,story=true,games=true,catalog=true,presentation=true,cinematics=true})
   assert(d.version==1,"unsupported project version");id(d.id)
   assert(type(d.title)=="string" and #d.title>0 and #d.title<=256,"invalid title")
   d.assets=d.assets or {};d.animations=d.animations or {};d.scenes=d.scenes or {};d.maps=d.maps or {};d.games=d.games or {}
@@ -237,10 +237,21 @@ function Project.new(definition)
   end
   Presentation.settings(d.presentation)
   self:catalog()
+  -- Cinematic scenes share the scene dictionary but cannot contain gameplay state.
+  -- Optional metadata keeps pre-cinematic projects readable and unchanged.
+  for name,c in pairs(dict(d.cinematics or {},128)) do
+    fields(c,{duration=true});num(c.duration,.1,3600)
+    local s=assert(d.scenes[name],"unknown cinematic scene")
+    assert(not s.logic,"cinematic scene cannot contain game logic")
+    for k in pairs(s.config or {}) do
+      assert(k=="width" or k=="height","cinematic scene cannot contain gameplay configuration")
+    end
+  end
   for _,v in pairs(dict(d.games,128)) do
     if v~=true then
       fields(v,{scene=true,result=true})
       assert(d.scenes[id(v.scene)],"unknown game scene")
+      assert(not (d.cinematics and d.cinematics[v.scene]),"cinematic scene is not a game")
       assert(type(v.result)=="string" and #v.result<=96 and v.result:match("^[A-Za-z0-9_.:%-]+$"),"invalid game result variable")
       assert(d.scenes[v.scene].logic,"scene game requires logic")
     end

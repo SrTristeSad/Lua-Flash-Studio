@@ -27,6 +27,12 @@ function Nav.install(Shell)
       if self.c:command("addNode",id) then self:_openItem("node",id);self.c.status="Cena criada. Conecte em Rotas." end
     end)
   end
+  function Shell:_createCinematicFromHome()
+    self:_prompt("Nome da cena de animação","animacao_"..(#self.c:rows("scene")+1),function(v)
+      local id=slug(v)
+      if self.c:command("addCinematic",id) then self:_openItem("scene",id) end
+    end)
+  end
   function Shell:_createGameFromHome()
     self:_prompt("Nome / ID do jogo 2D","jogo_"..(#self.c:rows("scene")+1),function(v)
       local id=slug(v)
@@ -60,13 +66,15 @@ function Nav.install(Shell)
       items={{"+ Novo projeto",function()self:_createProject()end},{"+ Projeto 2D",function()self:_new("scene")end}}
       if self.c:document() then items[#items+1]={"Voltar ao projeto",function()self:goHome()end} end
     elseif self.screen=="home" then
-      items={{"+ Nova cena",function()self:_createSceneFromHome()end},{"+ Nova animação",function()self:_newAnimation()end},{"+ Novo jogo 2D",function()self:_createGameFromHome()end},{"Recursos",function()self:_selectWorkspace("asset")end},{"Tema",function()self:_selectWorkspace("node");self.storyMode="theme"end}}
+      items={{"+ Nova cena",function()self:_createSceneFromHome()end},{"+ Nova animação",function()self:_createCinematicFromHome()end},{"+ Novo jogo 2D",function()self:_createGameFromHome()end},{"Recursos",function()self:_selectWorkspace("asset")end},{"Tema",function()self:_selectWorkspace("node");self.storyMode="theme"end}}
     elseif self.tab=="node" then
       items={{"História",function()self:goHome()end},{"Testar cena",function()self:_preview(true)end},{"Rotas",function()self.storyMode="graph";self.storyPicker=nil;self.graphFocus=true end},{"Propriedades",function()self.advanced=not self.advanced end,self.advanced}}
     elseif self.tab=="animation" then
       items={{"História",function()self:goHome()end},{"+ Animação",function()self:_newAnimation()end},{"Recursos",function()self:_selectWorkspace("asset")end},{"Propriedades",function()self.advanced=not self.advanced end,self.advanced}}
     elseif self.tab=="asset" then
       items={{"História",function()self:goHome()end},{"Importar",function()self.c.status="Arraste PNG, JPG, OGG, WAV ou MP3 para a janela."end}}
+    elseif self:_isCinematic() then
+      items={{"História",function()self:goHome()end},{"Nós",function()self:_enter2D("object")end,true},{"Propriedades",function()self.advanced=not self.advanced end,self.advanced},{"Testar palco",function()self:_preview(true)end},{"Sprites",function()self:_newAnimation()end}}
     else
       items={{"História",function()self:goHome()end},{"Nós",function()self:_enter2D("object")end,self.tab=="object" or self.tab=="scene"},{"Mapas",function()self:_enter2D("map")end,self.tab=="map"},{"Eventos",function()self:_enter2D("event")end,self.tab=="event"},{"Propriedades",function()self.advanced=not self.advanced;if self.tab~="object" and self.c.sceneId then self.c:select("scene",self.c.sceneId)end end,self.advanced},{"Testar",function()self:_preview(true)end}}
     end
@@ -106,18 +114,27 @@ function Nav.install(Shell)
         rows[#rows+1]={title=name,sub=(kinds[n.kind] or n.kind)..(n.text and " · "..n.text:gsub("\n"," ") or ""),asset=bg and bg.asset,open=function()self:_openItem("node",name)end,tag="Cena"}
       end
       if #ids==0 then rows[#rows+1]={title="Nenhuma cena",sub="Crie uma cena abaixo."}end
-      section("ANIMAÇÕES")
+      section("CENAS DE ANIMAÇÃO")
+      local cinematics=keys(d.cinematics)
+      for _,id in ipairs(cinematics) do local name=id;local s=d.scenes[name]
+        rows[#rows+1]={title=name,sub=#s.objects.." nós · composição cinematográfica",tag="Anim.",open=function()self:_openItem("scene",name)end}
+      end
+      if #cinematics==0 then rows[#rows+1]={title="Nenhuma cena de animação",sub="Use + Nova animação."}end
+      section("ANIMAÇÕES DE SPRITES")
+      rows[#rows+1]={title="+ Nova animação de sprites",sub="Criar uma sequência de quadros de um atlas",open=function()self:_newAnimation()end}
       local animations=keys(d.animations)
       for _,id in ipairs(animations) do local name=id;local a=d.animations[name]
         rows[#rows+1]={title=name,sub="Animação de sprites",asset=a.asset,tag="Anim.",open=function()self:_openItem("animation",name)end}
       end
-      if #animations==0 then rows[#rows+1]={title="Nenhuma animação",sub="Use + Nova animação."}end
       section("JOGOS 2D")
       local scenes=keys(d.scenes)
+      local games=0
       for _,id in ipairs(scenes) do local name=id;local s=d.scenes[name]
-        rows[#rows+1]={title=name,sub=tostring(#s.objects).." objetos",tag="2D",open=function()self:_openItem("scene",name)end}
+        if not (d.cinematics and d.cinematics[name]) then
+          games=games+1;rows[#rows+1]={title=name,sub=tostring(#s.objects).." nós",tag="2D",open=function()self:_openItem("scene",name)end}
+        end
       end
-      if #scenes==0 then rows[#rows+1]={title="Nenhum jogo 2D",sub="Use + Novo jogo 2D."}end
+      if games==0 then rows[#rows+1]={title="Nenhum jogo 2D",sub="Use + Novo jogo 2D."}end
     end
     local top=r.y+60;local bottom=r.y+r.h-8
     local count=math.max(1,math.floor((bottom-top)/51))

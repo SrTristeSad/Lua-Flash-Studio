@@ -52,6 +52,7 @@ jobs:
       - run: lua5.1 tests/editor_map_menu_test.lua && lua5.4 tests/editor_map_menu_test.lua
       - run: lua5.1 tests/editor_scene_elements_test.lua && lua5.4 tests/editor_scene_elements_test.lua
       - run: lua5.1 tests/editor_node_tree_test.lua && lua5.4 tests/editor_node_tree_test.lua
+      - run: lua5.1 tests/editor_cinematic_scene_test.lua && lua5.4 tests/editor_cinematic_scene_test.lua
       - name: Informational core benchmark
         run: lua5.1 tests/benchmark_core.lua && lua5.4 tests/benchmark_core.lua
       - name: Real LÖVE physics tests

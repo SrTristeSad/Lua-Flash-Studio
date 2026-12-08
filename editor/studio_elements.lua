@@ -69,7 +69,7 @@ function E.install(Shell)
   function Shell:_pickSceneGame(id)
     local d=self.c:definition();local n=d.story.nodes[id];local items={}
     for _,name in ipairs(sorted(d.scenes)) do local key=name;local scene=d.scenes[key]
-      items[#items+1]={title=key,sub=#scene.objects.." objetos",fn=function()
+      if not (d.cinematics and d.cinematics[key]) then items[#items+1]={title=key,sub=#scene.objects.." objetos",fn=function()
         if not scene.logic then self.c.status="Configure os eventos de conclusão no jogo 2D primeiro.";return end
         local modes={{title="Atividade opcional",sub="Botão / hotspot; retorna à mesma cena",fn=function()
           self:_prompt("Nome do botão","Jogar",function(label)
@@ -88,7 +88,7 @@ function E.install(Shell)
           end}
         end
         self:_choose("Como abrir o jogo 2D?",modes)
-      end}
+      end} end
     end
     self:_choose("Escolher jogo 2D",items,"Crie um jogo 2D na tela História.")
   end
