@@ -138,3 +138,6 @@ Execute `love . --alpha-demo` para jogar Estação de sinal: diálogo, animaçã
 
 ## Editor 0.30 — preparação da Alpha
 Corrigida a cópia de assets no teste gráfico (CI 0.29 falhou por arquivo ausente no ambiente temporário). `Editor.bat` abre o editor, `Demo.bat` joga a demonstração e `Sample.bat` abre a cópia editável. Requer LÖVE 11.5 instalado. `python scripts/package_alpha.py` gera `.love` e ZIP de código em `dist/`; o CI publica os dois como artefatos após aprovação dos testes. Não inclui executável do LÖVE nem é instalador autônomo. [Checklist Windows](docs/ALPHA_1_WINDOWS.md). CI 0.30 e teste manual pendentes; nenhuma release final criada.
+
+## Editor 0.31 — validação da distribuição
+Novo diagnóstico `love . --alpha-check`: executa a demonstração no backend real, testa animação, botões do minijogo por mouse, vitória, derrota e rota sem jogo, sem gravar documentos ou saves. CI exige o diagnóstico no `.love` e no ZIP extraído antes do upload dos artefatos, e inclui `SHA256SUMS.txt`. O pacote continua dependente de LÖVE 11.5. CI 0.30 ainda em execução durante a preparação; 0.31 pendente. Homologação Windows e release pública pendentes.

@@ -50,6 +50,7 @@ local function resize(w,h)
 end
 function love.load(args)
   for _,arg in ipairs(args or {}) do
+    if arg=="--alpha-check" then require("examples.alpha_check").run();return end
     if arg=="--editor" then require("editor.launcher").install(args);return end
     if arg=="--project" or arg=="--project-demo" or arg=="--alpha-demo" then require("examples.project_launcher").install(args);return end
   end

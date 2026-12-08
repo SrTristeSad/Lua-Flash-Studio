@@ -1,15 +1,16 @@
 """Build source distributions; requires only Python 3 standard library."""
 from pathlib import Path
+from hashlib import sha256
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "0.30"
+VERSION = "0.31"
 NAME = f"Lua-Flash-Studio-Alpha-{VERSION}"
 DIST = ROOT / "dist"
 RUNTIME = ("engine", "editor", "examples", "assets")
 REQUIRED = {
     "main.lua", "conf.lua", "assets/alpha_signal.png",
-    "examples/alpha_manifest.lua", "examples/alpha_sample.lua",
+    "examples/alpha_manifest.lua", "examples/alpha_sample.lua", "examples/alpha_check.lua",
     "editor/launcher.lua", "engine/project_player.lua",
 }
 
@@ -50,6 +51,9 @@ def main():
     for p in sorted((ROOT / "docs").glob("*.md")):
         windows[p.relative_to(ROOT).as_posix()] = p
     archive(DIST / (NAME + "-Windows.zip"), windows)
+    packages = (DIST / (NAME + ".love"), DIST / (NAME + "-Windows.zip"))
+    checksum = "".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in packages)
+    (DIST / "SHA256SUMS.txt").write_text(checksum, encoding="ascii", newline="\n")
     print("Alpha source packages built and ZIP integrity verified")
 
 if __name__ == "__main__":
