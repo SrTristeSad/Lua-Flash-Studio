@@ -4,10 +4,11 @@ local Player=require("engine.project_player")
 local Platform=require("examples.platform_runtime")
 local Launcher={}
 function Launcher.install(args)
-  local demo=false
-  for _,a in ipairs(args or {}) do if a=="--project-demo" then demo=true end end
+  local demo,alpha=false,false
+  for _,a in ipairs(args or {}) do if a=="--project-demo" then demo=true elseif a=="--alpha-demo" then alpha=true end end
   local raw
-  if demo then raw=Project.encode(require("examples.player_manifest"))
+  if alpha then raw=Project.encode(require("examples.alpha_manifest"))
+  elseif demo then raw=Project.encode(require("examples.player_manifest"))
   else raw=assert(love.filesystem.read("project.lfs")) end
   local player
   local status=""

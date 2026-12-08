@@ -132,3 +132,6 @@ O editor verifica os bytes gravados no manifesto e no backup antes de considerar
 
 ## Editor 0.28 — regressão integrada
 Adicionado `lua tests/editor_alpha_flow_test.lua` (Lua 5.1/5.4 no CI). Exercita criação via comandos do editor, gravação/reabertura, undo/redo, rejeição de links inválidos, cinematográfica com duas propriedades, cena 2D reutilizando composição, caminhos de vitória/derrota e pular jogo, save/load e isolamento do preview. O teste não substitui o fluxo manual da interface no Windows nem a amostra distribuível da Alpha. CI 0.27 aprovado; CI 0.28 pendente.
+
+## Editor 0.29 — demonstração Alpha 1
+Execute `love . --alpha-demo` para jogar Estação de sinal: diálogo, animação, escolha e desafio 2D. Use Espaço/Enter para avançar, 1/2 para escolher, seta direita para mover e Enter para confirmar (ou os botões na tela). `Editor.bat --alpha-sample` ou `love . --editor --alpha-sample` instala uma cópia editável no armazenamento local, ou reabre a existente sem sobrescrever alterações. Arte original simples incluída. Sem checkpoints durante cenas declarativas; não é uma release final. CI 0.28 aprovado; CI 0.29 e Windows manual pendentes.

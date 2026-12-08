@@ -66,6 +66,21 @@ local function run()
   love.gamepadpressed({}, "a");love.gamepadaxis({}, "leftx", .5)
   love.resize(640,360);love.update(1/60);love.draw();love.quit()
   assert(p.closed and not p.host.active)
+  local alpha=require("examples.project_launcher").install({"--alpha-demo"})
+  local function advance()
+    for _=1,30 do if alpha.story:node().kind=="say" then love.keypressed("space") else break end end
+  end
+  advance();assert(alpha.host.active and alpha.story.current=="cut")
+  love.update(1);love.draw()
+  love.update(1.5);assert(alpha.story.current=="choice");love.draw()
+  assert(alpha:choose(1));advance();assert(alpha.story.current=="game")
+  local game=alpha.host.active.game.player
+  love.keypressed("right");love.keyreleased("right");love.update(.01)
+  love.keypressed("right");love.keyreleased("right");love.update(.01)
+  assert(game.scene.logic.variables.position==3)
+  love.draw();love.keypressed("return");love.update(.01)
+  assert(game.closed and alpha.story.current=="win")
+  love.quit();assert(alpha.closed)
   print("Real LOVE graphics, project launcher, independent gameplay and resize smoke passed")
 end
 function love.load()

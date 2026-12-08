@@ -5,17 +5,22 @@ local Platform=require("examples.platform_runtime")
 local Store=require("editor.project_store")
 local MediaLove=require("engine.media_love")
 local Launcher={}
-function Launcher.install()
+function Launcher.install(args)
   local fs=love.filesystem
   local store=Store.new(fs)
   local c=Controller.new(store:at("editor-workspace"),store)
-  if fs.getInfo("editor-workspace/project.lfs","file") then
+  local sample=false
+  for _,arg in ipairs(args or {}) do if arg=="--alpha-sample" then sample=true end end
+  if sample then
+    local id,reason=require("examples.alpha_sample").install(store)
+    if id then c:open(id) else c.status=tostring(reason) end
+  elseif fs.getInfo("editor-workspace/project.lfs","file") then
     c:open();c.status="Legacy workspace opened; files retained"
   else
     local list=store:list()
     if #list>0 then c:open(list[1]) else c.status="Create a new project or open an existing ID" end
   end
-  love.window.setTitle("Lua-Flash Studio | Editor 0.26")
+  love.window.setTitle("Lua-Flash Studio | Editor 0.29")
   local w,h=love.graphics.getDimensions()
   local shell=Shell.new(c,{graphics=love.graphics,font=love.graphics.newFont(12),width=w,height=h,
     physics=love.physics,audio=love.audio,getClipboard=love.system.getClipboardText,setClipboard=love.system.setClipboardText,mediaAdapter=function(storage)return MediaLove.adapter(love,assert(storage.createExclusive))end,factories={challenge=Platform.new},quit=function()love.event.quit()end})

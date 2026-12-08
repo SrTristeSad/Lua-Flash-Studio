@@ -50,8 +50,8 @@ local function resize(w,h)
 end
 function love.load(args)
   for _,arg in ipairs(args or {}) do
-    if arg=="--editor" then require("editor.launcher").install();return end
-    if arg=="--project" or arg=="--project-demo" then require("examples.project_launcher").install(args);return end
+    if arg=="--editor" then require("editor.launcher").install(args);return end
+    if arg=="--project" or arg=="--project-demo" or arg=="--alpha-demo" then require("examples.project_launcher").install(args);return end
   end
   love.window.setTitle("Lua-Flash Studio | Core 0.9.20")
   engine=Core.new();input=Input.new()
