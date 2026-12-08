@@ -32,4 +32,38 @@ local loaded
 local graphics,audio=Media.backends({newImage=function(p)loaded=p end},{newSource=function(p)loaded=p end},c.workspace.storage.root)
 graphics.newImage("assets/hero.png");assert(loaded=="editor-projects/one/assets/hero.png")
 audio.newSource("assets/music.ogg");assert(loaded=="editor-projects/one/assets/music.ogg")
-print("Editor project isolation, asset import, undo and scoped backends passed")
+-- Simulate a backend that reports success despite a short write.
+-- A retry must not replace the last valid backup with a corrupt primary.
+local primary="editor-projects/one/project.lfs"
+local backup=primary..".bak"
+local stable=disk[primary]
+assert(c:document():edit("Rename",function(m)m.title="Updated" end))
+local write=fs.write
+fs.write=function(p,b)
+  if p==primary then disk[p]=b:sub(1,8);return true end
+  return write(p,b)
+end
+assert(not c:save() and c:document():isDirty())
+assert(disk[primary]~=stable and disk[backup]==stable)
+fs.write=write
+assert(c:save() and not c:document():isDirty())
+assert(disk[backup]==stable and disk[primary]==c:document():encode())
+assert(Document.fromBytes(disk[backup]):definition().title=="One")
+local updated=disk[primary]
+assert(c:document():edit("Rename again",function(m)m.title="Updated again" end))
+fs.write=function(p,b)
+  if p==backup then return true end -- falsely reports successful write
+  return write(p,b)
+end
+assert(not c:save() and c:document():isDirty() and disk[primary]==updated)
+fs.write=write
+local read=fs.read
+fs.read=function(p)
+  if p==primary then return nil,"read failure" end
+  return read(p)
+end
+assert(not c:save() and disk[primary]==updated)
+fs.read=read
+assert(c:save() and not c:document():isDirty())
+assert(c:open("one") and c:definition().title=="Updated again")
+print("Editor project isolation, asset import, undo, scoped backends and save verification passed")

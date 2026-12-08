@@ -126,3 +126,6 @@ Em Eventos, crie uma regra e use + Chamar cena narrativa. Escolha diálogo/escol
 
 ## Editor 0.26 — acabamento de interface
 Eventos por listas: gatilhos, ações, nós, variáveis, tipos de valores e condições. Inspetor organizado em grupos, seleção de textura e pai sem digitar IDs, marcadores coloridos por tipo, timeline central e rótulos recortados. Estilo escuro azul/cinza inspirado no Godot, sem importar código ou ícones do Godot. Corrigida expectativa do teste 0.25: o frame que dispara a chamada termina antes da suspensão. Validação 0.26 pendente. Ainda não há verificação manual no Windows.
+
+## Editor 0.27 — estabilidade do salvamento
+O editor verifica os bytes gravados no manifesto e no backup antes de considerar um salvamento bem-sucedido. Uma nova tentativa após gravação incompleta não substitui o backup por um manifesto inválido. Se houver falha, o documento permanece com alterações não salvas. Recuperação manual: com o editor fechado, preserve uma cópia dos arquivos e, se necessário, restaure um `project.lfs.bak` válido como `project.lfs` na pasta do projeto. A gravação continua não atômica e não oferece proteção entre processos. Testes de regressão adicionados; CI e validação manual no Windows pendentes.

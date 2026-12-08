@@ -1,4 +1,5 @@
 -- Local LÖVE workspace. Single editor process; not cross-process atomic.
+local Document=require("editor.document")
 local Store={}
 Store.__index=Store
 local function id(s)
@@ -35,12 +36,23 @@ function Store:at(root)
     write=function(p,b)
       assert(p=="project.lfs","only manifest writes allowed")
       if not fs.createDirectory(root) then return false,"cannot create project directory" end
-      local old=fs.read(path(p))
-      if old then
-        local ok,err=fs.write(path("project.lfs.bak"),old)
-        if not ok then return false,err end
+      local target=path(p)
+      local old,readError=fs.read(target)
+      if not old and fs.getInfo(target) then
+        return false,readError or "cannot read existing manifest"
       end
-      return fs.write(path(p),b)
+      -- Only rotate a known-valid manifest into the backup. A previous
+      -- interrupted write may have left the primary incomplete.
+      if old and pcall(Document.fromBytes,old) then
+        local backup=path("project.lfs.bak")
+        local ok,err=fs.write(backup,old)
+        if not ok then return false,err end
+        if fs.read(backup)~=old then return false,"backup verification failed" end
+      end
+      local ok,err=fs.write(target,b)
+      if not ok then return false,err end
+      if fs.read(target)~=b then return false,"manifest verification failed" end
+      return true
     end,
     createExclusive=function(p,b)
       assert(p:match("^assets/"),"asset path required");local target=path(p)
