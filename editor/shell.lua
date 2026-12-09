@@ -902,10 +902,17 @@ function Shell:_storyView(r)
   self.g.setScissor(panel.x,panel.y,panel.w,panel.h)
   self.g.setColor(theme.speaker);self.g.print(n.speaker or id,panel.x+6,panel.y+3)
   local f=self.dialogueForm
-  local body=n.kind=="say" and n.text or n.kind=="choice" and table.concat((function()local t={};for _,o in ipairs(n.options) do t[#t+1]=o.text end;return t end)()," / ") or "End"
-  if f and f.node==id and not f.append then body=f.body.value end
+  local body=n.kind=="say" and n.text or n.kind=="choice" and table.concat((function()local t={};for _,o in ipairs(n.options) do t[#t+1]=o.text end;return t end)()," / ") or "Fim"
+  if f and f.kind~="choices" and f.node==id and not f.append then body=f.body.value end
   self.g.setColor(theme.text);self.g.printf(body,panel.x+6,panel.y+18,math.max(1,panel.w-12))
   self.g.setScissor()
+  self.dialogueHitRect=panel
+  -- Edit the visible dialogue directly; region drawing still takes precedence.
+  if not self.regionMode and not self.regionDrag then
+    self.hits[#self.hits+1]={r=panel,fn=function()
+      if n.kind=="choice" then self:_editSceneChoices(id) else self:_dialogueForm(id,false) end
+    end}
+  end
   if self.storyDrag then
     local a=self.storyDrag.actor
     local x,y=StoryStage.position(self.storyDrag,self.storyDrag.mx or self.storyDrag.x,self.storyDrag.my or self.storyDrag.y)
@@ -916,10 +923,12 @@ function Shell:_storyView(r)
   local function pick(mode)self.storyPicker={id=id,doc=self.c:document(),mode=mode,offset=0};self.storyDrag=nil end
   self:_button(rect(inner.x+4,y,b,25),"Cenário",function()pick("background")end)
   self:_button(rect(inner.x+8+b,y,b,25),"+ Personagem",function()pick("character")end)
-  self:_button(rect(inner.x+12+2*b,y,b,25),n.kind=="end" and "Nova fala" or "Editar diálogo",function()self:_dialogueForm(id,false)end)
+  self:_button(rect(inner.x+12+2*b,y,b,25),n.kind=="choice" and "Editar escolhas" or n.kind=="end" and "Nova fala" or "Editar diálogo",function()
+    if n.kind=="choice" then self:_editSceneChoices(id) else self:_dialogueForm(id,false) end
+  end)
   y=y+29
   self:_button(rect(inner.x+4,y,b,25),"+ Elemento",function()self:_sceneElements(id,n)end,true)
-  self:_button(rect(inner.x+8+b,y,b,25),"+ Escolhas",function()self:_addSceneChoices(id,n)end)
+  self:_button(rect(inner.x+8+b,y,b,25),n.kind=="choice" and "Destinos" or "+ Escolhas",function()self:_addSceneChoices(id,n)end)
   self:_button(rect(inner.x+12+2*b,y,b,25),"Próxima",function()
     if n.next then self.c:select("node",n.next) else self.storyMode="links" end
   end)
@@ -1108,7 +1117,7 @@ function Shell:draw()
     self:_studioHeader()
     local stage=rect(0,38,w,h-62)
     self.storyNavRect=nil;self.resourceDockRect=nil;self.workspaceRect=nil
-    self.homeActions=nil;self.storyActions=nil;self.homeRect=nil;self.storyRect=nil
+    self.homeActions=nil;self.storyActions=nil;self.homeRect=nil;self.storyRect=nil;self.dialogueHitRect=nil
     if self.elementPicker then self:_chooseView(stage)
     elseif self.screen=="home" or self.screen=="projects" then
       stage.h=stage.h-46;self:_studioHome(stage);self:_homeFooter(rect(0,h-70,w,46))
@@ -1376,7 +1385,7 @@ end
 function Shell:quit()
   if self.closed then return false end
   local d=self.c:document()
-  if self.dialogueForm then self.c.status="Aplique ou cancele a fala antes de sair.";return true end
+  if self.dialogueForm then self.c.status="Aplique ou cancele a edição antes de sair.";return true end
   if d and d:isDirty() then
     self.c.status="Unsaved changes. Save first, or confirm discard."
     self:_prompt("Type DISCARD to quit without saving","",function(text)

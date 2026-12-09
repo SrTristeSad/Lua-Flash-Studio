@@ -12,6 +12,13 @@ function L.install(Shell)
       speaker=Buffer.new(n.speaker or "",256),body=Buffer.new(append and "" or n.text or "",65536),field="body"}
     self.dialogueForm=form;self.storyDrag=nil
   end
+  function Shell:_choiceForm(id)
+    local doc=self.c:document();local n=self.c:definition().story.nodes[id]
+    if n.kind~="say" and n.kind~="end" then return end
+    self.dialogueForm={doc=doc,revision=doc.revision,node=id,kind="choices",
+      speaker=Buffer.new("Continuar",256),body=Buffer.new("Outro caminho",256),field="speaker"}
+    self.storyDrag=nil
+  end
   function Shell:_commitDialogue()
     local f=self.dialogueForm
     if not f then return false end
@@ -20,11 +27,17 @@ function L.install(Shell)
     end
     local n=self.c:definition().story.nodes[f.node]
     local ok
-    if f.append then ok=self.c:command("appendDialogue",f.node,f.speaker.value,f.body.value)
+    if f.kind=="choices" then
+      if not f.speaker.value:match("%S") or not f.body.value:match("%S") then
+        self.c.status="Preencha as duas escolhas.";return false
+      end
+      ok=self.c:command(n.kind=="say" and "insertChoices" or "branchEnding",f.node,f.speaker.value,f.body.value)
+    elseif f.append then ok=self.c:command("appendDialogue",f.node,f.speaker.value,f.body.value)
     else ok=self.c:command("patchNode",f.node,{speaker=f.speaker.value,text=f.body.value}) end
     if ok then
       self.dialogueForm=nil
-      if f.append and n.kind=="say" then self.c:select("node",self.c:definition().story.nodes[f.node].next) end
+      if (f.append or f.kind=="choices") and n.kind=="say" then self.c:select("node",self.c:definition().story.nodes[f.node].next) end
+      if f.kind=="choices" then self.storyMode="stage";self.advanced=false end
     end
     return ok
   end
@@ -33,7 +46,9 @@ function L.install(Shell)
     if key=="escape" then self.dialogueForm=nil
     elseif key=="tab" then f.field=f.field=="speaker" and "body" or "speaker"
     elseif key=="return" and ctrl then self:_commitDialogue()
-    elseif key=="return" then if f.field=="body" then Buffer.insert(b,"\n") else f.field="body" end
+    elseif key=="return" then
+      if f.kind=="choices" then if f.field=="speaker" then f.field="body" else self:_commitDialogue() end
+      elseif f.field=="body" then Buffer.insert(b,"\n") else f.field="body" end
     elseif ctrl and key=="a" then Buffer.key(b,"all")
     elseif ctrl and key=="c" and b.all and self.options.setClipboard then self.options.setClipboard(b.value)
     elseif ctrl and key=="v" and self.options.getClipboard then self:_dialogueInput(self.options.getClipboard())
@@ -41,7 +56,7 @@ function L.install(Shell)
   end
   function Shell:_dialogueInput(text)
     local f=self.dialogueForm
-    if f.field=="speaker" then text=text:gsub("[\r\n]"," ") end
+    if f.field=="speaker" or f.kind=="choices" then text=text:gsub("[\r\n]"," ") end
     local ok,err=pcall(Buffer.insert,f[f.field],text);if not ok then self.c.status=tostring(err) end
   end
   function Shell:_dialogueOverlay(stage)
@@ -49,13 +64,14 @@ function L.install(Shell)
     if f.doc~=self.c:document() or f.revision~=f.doc.revision then self.dialogueForm=nil;return end
     self.hits={}
     g.setColor(0,0,0,.55);g.rectangle("fill",0,0,self.width,self.height)
-    local w=math.min(640,self.width-32);local h=math.min(360,self.height-32)
+    local choices=f.kind=="choices"
+    local w=math.min(640,self.width-32);local h=math.min(choices and 236 or 360,self.height-32)
     local r=rect((self.width-w)/2,(self.height-h)/2,w,h)
     self:_fill(r,"bar")
-    self:_text(f.append and "Nova fala" or "Editar fala",r.x+16,r.y+12,"accent")
-    self:_text("Personagem que fala",r.x+16,r.y+37,"muted")
-    self:_text("Diálogo",r.x+16,r.y+105,"muted")
-    local sr=rect(r.x+16,r.y+57,w-32,36);local br=rect(r.x+16,r.y+125,w-32,h-181)
+    self:_text(choices and "Criar escolhas" or f.append and "Nova fala" or "Editar fala",r.x+16,r.y+12,"accent")
+    self:_text(choices and "Primeira escolha" or "Personagem que fala",r.x+16,r.y+37,"muted")
+    self:_text(choices and "Segunda escolha" or "Diálogo",r.x+16,r.y+105,"muted")
+    local sr=rect(r.x+16,r.y+57,w-32,36);local br=rect(r.x+16,r.y+125,w-32,choices and 36 or h-181)
     local function field(name,rr,multi)
       local b=f[name];local focus=f.field==name
       self:_fill(rr,focus and "selected" or "bg")
@@ -74,10 +90,10 @@ function L.install(Shell)
       g.setScissor()
       self.hits[#self.hits+1]={r=rr,fn=function()f.field=name end}
     end
-    field("speaker",sr,false);field("body",br,true)
+    field("speaker",sr,false);field("body",br,not choices)
     local bw=(w-40)/2
     self:_button(rect(r.x+16,r.y+h-43,bw,32),"Cancelar",function()self.dialogueForm=nil end)
-    self:_button(rect(r.x+24+bw,r.y+h-43,bw,32),"Aplicar (Ctrl+Enter)",function()self:_commitDialogue()end,true)
+    self:_button(rect(r.x+24+bw,r.y+h-43,bw,32),choices and "Criar escolhas" or "Aplicar (Ctrl+Enter)",function()self:_commitDialogue()end,true)
   end
   function Shell:_libraryView(r)
     self.view=nil;self.markers={};self.inspectorRect=nil;self.libraryRect=r

@@ -94,7 +94,7 @@ jobs:
       - name: Upload editor layout captures
         uses: actions/upload-artifact@v4
         with:
-          name: editor-layout-0.34
+          name: editor-layout-0.35
           path: editor-captures/*.png
           if-no-files-found: error
       - name: Build Alpha distribution
@@ -102,17 +102,17 @@ jobs:
       - name: Verify packaged Alpha on LÖVE
         run: |
           export XDG_DATA_HOME="$(mktemp -d)"
-          timeout 60 xvfb-run -a love dist/Lua-Flash-Studio-Alpha-0.34.love --alpha-check
+          timeout 60 xvfb-run -a love dist/Lua-Flash-Studio-Alpha-0.35.love --alpha-check
           tempdir=$(mktemp -d)
-          python3 -m zipfile -e dist/Lua-Flash-Studio-Alpha-0.34-Windows.zip "$tempdir"
+          python3 -m zipfile -e dist/Lua-Flash-Studio-Alpha-0.35-Windows.zip "$tempdir"
           timeout 60 xvfb-run -a love "$tempdir" --alpha-check
           cd dist && sha256sum -c SHA256SUMS.txt
       - name: Upload tested Alpha package
         uses: actions/upload-artifact@v4
         with:
-          name: lua-flash-studio-alpha-0.34
+          name: lua-flash-studio-alpha-0.35
           path: |
-            dist/Lua-Flash-Studio-Alpha-0.34.love
-            dist/Lua-Flash-Studio-Alpha-0.34-Windows.zip
+            dist/Lua-Flash-Studio-Alpha-0.35.love
+            dist/Lua-Flash-Studio-Alpha-0.35-Windows.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error

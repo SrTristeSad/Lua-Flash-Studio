@@ -158,3 +158,6 @@ Correção do layout 0.32: Projetos em uma tela, História com lista única das 
 
 ## Editor 0.34 — navegação do fluxo confirmado
 A abertura normal inicia em Projetos, sem abrir automaticamente o primeiro projeto; a amostra explícita continua abrindo História. Projetos legados permanecem acessíveis. História mantém as três ações no rodapé, oferece rolagem com mouse e setas e restaura a posição da lista ao voltar de um elemento. Seletores contextuais não deixam ações globais disponíveis atrás deles. Teste de capturas agora percorre as linhas clicáveis reais de projeto, narrativa, animação e minigame. CI 0.33 aprovado (48199116767), capturas disponíveis no artefato 16236086166; CI 0.34 pendente. Não há homologação visual do criador ainda.
+
+## Editor 0.35 — edição narrativa direta
+Preserva o fluxo 0.34. Clique na caixa de diálogo do palco para editar a fala ou as escolhas. Criação de duas escolhas em um formulário único, com validação de textos e uma transação de histórico. Escolhas existentes podem ter texto e destino alterados por seletores contextuais, mantendo demais atributos. Não requer digitar IDs de destino. Testes de interação e três capturas adicionais. CI 0.34 aprovado (48200413302); 0.35 pendente. Sem alterações no runtime, no formato ou na Alpha 1.

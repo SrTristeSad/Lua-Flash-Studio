@@ -129,15 +129,41 @@ function E.install(Shell)
     end
     self:_choose("Escolher jogo 2D",items,"Crie um jogo 2D na tela História.")
   end
+  function Shell:_editSceneChoices(id)
+    local d=self.c:definition();local n=d.story.nodes[id];local items={}
+    if n.kind~="choice" then return end
+    for i,option in ipairs(n.options) do
+      local index=i
+      items[#items+1]={title=option.text,sub="Destino: "..option.next,fn=function()
+        local function update(key,value)
+          local current=self.c:definition().story.nodes[id].options[index]
+          local copy={};for k,v in pairs(current) do copy[k]=v end
+          copy[key]=value
+          if self.c:command("setChoice",id,index,copy) then self:_editSceneChoices(id) end
+        end
+        self:_choose("Editar escolha",{
+          {title="Texto",sub=option.text,fn=function()
+            self:_prompt("Texto da escolha",option.text,function(v)
+              if v:match("%S") then update("text",v) else self.c.status="Informe um texto para a escolha." end
+            end)
+          end},
+          {title="Destino",sub=option.next,fn=function()
+            local targets={}
+            for _,name in ipairs(sorted(d.story.nodes)) do
+              local target=name;local node=d.story.nodes[target]
+              targets[#targets+1]={title=target,sub=node.text or node.kind,fn=function()update("next",target)end}
+            end
+            self:_choose("Escolher cena de destino",targets)
+          end}
+        })
+      end}
+    end
+    self:_choose("Escolhas da cena",items)
+  end
   function Shell:_addSceneChoices(id,n)
-    if n.kind=="choice" then self.advanced=true;self.inspectorOffset=0;return end
-    self:_prompt("Primeira escolha","Continuar",function(a)
-      self:_prompt("Segunda escolha","Outro caminho",function(b)
-        if n.kind=="say" then
-          if self.c:command("insertChoices",id,a,b) then self.c:select("node",self.c:definition().story.nodes[id].next) end
-        else self.c:command("branchEnding",id,a,b) end
-      end)
-    end)
+    if n.kind=="choice" then self:_editSceneChoices(id);return end
+    if n.kind~="say" and n.kind~="end" then self.c.status="Selecione uma fala ou um final.";return end
+    self:_choiceForm(id)
   end
   function Shell:_sceneElements(id,n)
     local items={
