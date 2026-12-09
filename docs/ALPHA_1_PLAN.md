@@ -49,3 +49,6 @@ Goal: a creator can author a visual novel and call reusable 2D scenes and cinema
 - Artifact: lua-flash-studio-alpha-0.31 (16125604390), available on the successful CI run. Includes Windows source ZIP, .love and SHA256SUMS.txt; expiration 2027-03-08. No standalone Windows executable.
 - Manual Windows checklist and low-end hardware measurements pending; no claim of production readiness, full visual authoring coverage or public release. Do not move the tested baseline for routine development.
 - Next work should prioritize creator-reported defects and remaining visual authoring gaps, especially HUD and reusable game-scene workflows, rather than expand core scope without a decision.
+
+## Post-candidate UI reconstruction (0.32)
+Creator reported that the interface did not match prior decisions. Restore simple Kocho-inspired VN and Godot-inspired animation/game 2D workspaces, with reusable scenes. Separate project navigation and dedicated workspaces; compact chrome. Alpha 1 and Core RC1 preserved. Automated and creator visual acceptance pending. CI alone cannot certify design.

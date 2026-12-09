@@ -36,7 +36,7 @@ function Shell:_text(t,x,y,color)
   self.g.setColor(colors[color or "text"]);self.g.print(tostring(t),x,y)
 end
 function Shell:_button(r,label,fn,active)
-  local g=self.g;g.setColor(colors[active and "selected" or "button"]);g.rectangle("fill",r.x,r.y,r.w,r.h,5,5)
+  local g=self.g;g.setColor(colors[active and "selected" or "button"]);g.rectangle("fill",r.x,r.y,r.w,r.h,2,2)
   g.push("all");g.intersectScissor(r.x+2,r.y+1,math.max(1,r.w-4),math.max(1,r.h-2))
   g.setColor(colors.text);g.printf(label,r.x+3,r.y+math.max(2,(r.h-self.font:getHeight())/2),math.max(1,r.w-6),"center");g.pop()
   self.hits[#self.hits+1]={r=r,fn=fn}
@@ -829,13 +829,11 @@ function Shell:_storyView(r)
   local id=self.c.selection.kind=="node" and self.c.selection.id or d.story.start
   local n=d.story.nodes[id];if not n then return end
   self.storyRect=r
-  local bw=(r.w-20)/5
-  self:_button(rect(r.x+4,r.y+2,bw,25),"Cena",function()self.storyMode="stage";self.storyPicker=nil end,self.storyMode=="stage")
-  self:_button(rect(r.x+6+bw,r.y+2,bw,25),"Conexões",function()self.storyMode="links";self.storyPicker=nil end,self.storyMode=="links")
-  self:_button(rect(r.x+8+2*bw,r.y+2,bw,25),"Fluxo",function()self.storyMode="graph";self.storyPicker=nil;self.graphFocus=true end,self.storyMode=="graph")
-  self:_button(rect(r.x+10+3*bw,r.y+2,bw,25),"Elenco",function()self.storyMode="cast";self.storyPicker=nil;self.castOffset=0 end,self.storyMode=="cast")
-  self:_button(rect(r.x+12+4*bw,r.y+2,bw,25),"Animar",function()self.animate=not self.animate end,self.animate)
-  local inner=rect(r.x,r.y+29,r.w,r.h-29)
+  self:_fill(rect(r.x,r.y,r.w,28),"bar")
+  self.g.setScissor(r.x+8,r.y,math.max(1,r.w-16),28)
+  self:_text((({stage="Cena",links="Conexões",graph="Rotas",cast="Elenco",theme="Tema"})[self.storyMode] or "Cena").."  /  "..id,r.x+9,r.y+6,"accent")
+  self.g.setScissor()
+  local inner=rect(r.x,r.y+30,r.w,r.h-30)
   if self.storyMode=="theme" then return self:_themeView(inner,d) end
   if self.storyMode=="graph" then self.storyStage:clear();self.storyDrag=nil;return self:_graphView(inner) end
   if self.storyMode=="links" or (n.kind~="say" and n.kind~="choice" and n.kind~="end") then
@@ -872,7 +870,7 @@ function Shell:_storyView(r)
     self:_button(rect(inner.x+12+2*w,inner.y+inner.h-28,w,25),"Próxima",function()p.offset=math.min(math.max(0,#assets-count),p.offset+count)end)
     return
   end
-  local w=math.min(inner.w-16,(inner.h-101)*16/9);local h=w*9/16
+  local w=math.min(inner.w-16,(inner.h-72)*16/9);local h=w*9/16
   if w<20 or h<20 then return end
   local stage=rect(inner.x+(inner.w-w)/2,inner.y+5,w,h)
   self:_fill(stage,"bg")
@@ -913,7 +911,8 @@ function Shell:_storyView(r)
     local x,y=StoryStage.position(self.storyDrag,self.storyDrag.mx or self.storyDrag.x,self.storyDrag.my or self.storyDrag.y)
     self.g.setColor(colors.accent);self.g.circle("line",stage.x+x*w,stage.y+y*h,7)
   end
-  local y=stage.y+h+6;local b=(inner.w-20)/3
+  local y=inner.y+inner.h-60;local b=(inner.w-20)/3
+  self:_fill(rect(inner.x,y-3,inner.w,63),"panel")
   local function pick(mode)self.storyPicker={id=id,doc=self.c:document(),mode=mode,offset=0};self.storyDrag=nil end
   self:_button(rect(inner.x+4,y,b,25),"Cenário",function()pick("background")end)
   self:_button(rect(inner.x+8+b,y,b,25),"+ Personagem",function()pick("character")end)
@@ -1040,7 +1039,8 @@ function Shell:_viewport(r)
     self.zoom=1;self.panX=0;self.panY=0
     self.viewDoc=self.c:document();self.viewScene=self.c.sceneId;self.drag=nil
   end
-  local view=Tools.view(r,w,h,self.zoom,self.panX,self.panY)
+  local canvas=rect(r.x,r.y+29,r.w,math.max(1,r.h-29))
+  local view=Tools.view(canvas,w,h,self.zoom,self.panX,self.panY)
   if not view then return end
   local scale=view.scale
   self.view=view
@@ -1083,7 +1083,8 @@ function Shell:_viewport(r)
   end
   self.g.setScissor()
   local items={{"Mover","move"},{"Girar","rotate"},{"Escala","scale"},{"Grade","snap"},{"Ajustar","fit"},{"Animar","animate"},{"Colisão","hitbox"}}
-  local bw=math.min(82,(r.w-8)/#items-2)
+  self:_fill(rect(r.x,r.y,r.w,28),"bar")
+  local bw=math.min(76,(r.w-8)/#items-2)
   for i,t in ipairs(items) do
     local mode=t[2]
     self:_button(rect(r.x+4+(i-1)*(bw+2),r.y+1,bw,24),t[1],function()
@@ -1104,23 +1105,20 @@ function Shell:draw()
     local w,h=self.width,self.height
     if w<640 or h<400 then self.view=nil;self.markers={};self:_text("Resize window to at least 640 x 400",8,8);return end
     self:_studioHeader()
-    local stage=rect(0,52,w,h-120)
+    local stage=rect(0,38,w,h-62)
+    self.storyNavRect=nil;self.resourceDockRect=nil;self.workspaceRect=nil
     if not self.c:document() then self.screen="projects" end
     if self.elementPicker then self:_chooseView(stage)
     elseif self.screen=="home" or self.screen=="projects" then self:_studioHome(stage)
     elseif self.tab=="asset" then self:_libraryView(stage)
     elseif self:_is2D() then stage=self:_2dWorkspace(stage)
-    elseif (self.tab=="node" or self.tab=="animation") and not self.advanced then
-      self.inspectorRect=nil;self.browser=nil;self:_viewport(stage)
-    else
-      local side=math.floor(math.min(210,w*.24));local inspector=math.floor(math.min(240,w*.25))
-      self.browser=rect(0,52,side,h-120)
-      stage=rect(side+4,52,w-side-inspector-8,h-120)
-      self:_browser(self.browser);self:_viewport(stage);self:_inspector(rect(w-inspector,52,inspector,h-120))
-    end
-    if not self.elementPicker then self:_studioFooter() end
+    elseif self.tab=="node" then stage=self:_narrativeWorkspace(stage)
+    elseif self.tab=="animation" then stage=self:_spriteWorkspace(stage)
+    else self:_viewport(stage) end
     self:_fill(rect(0,h-24,w,24),"bar")
-    self:_text(self.c.status,8,h-21,"muted")
+    g.setScissor(8,h-24,math.max(1,w-225),24)
+    self:_text(self.c.status,8,h-20,"muted");g.setScissor()
+    self:_text("F6 Jogar   F7 Cena   F8 Projeto",math.max(8,w-210),h-20,"muted")
     if self.dialogueForm and not self.modal then self:_dialogueOverlay(stage) end
     if self.modal then
       self.hits={}
@@ -1341,6 +1339,8 @@ function Shell:wheel(y,x,mouseY)
   if self.tab=="asset" and not self.elementPicker then self.libraryOffset=math.max(0,(self.libraryOffset or 0)-math.floor(y));return end
   if self.elementPicker then self.elementPicker.offset=math.max(0,self.elementPicker.offset-math.floor(y*3));return end
   if self.screen=="home" or self.screen=="projects" then self.homeOffset=math.max(0,(self.homeOffset or 0)-math.floor(y*3));return end
+  if x and inside(self.storyNavRect,x,mouseY) then self.storyNavOffset=math.max(0,(self.storyNavOffset or 0)-math.floor(y*3));return end
+  if x and inside(self.resourceDockRect,x,mouseY) then self.dockOffset=math.max(0,(self.dockOffset or 0)-math.floor(y*3));return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
     if self.storyMode=="theme" then self.themeOffset=math.max(0,(self.themeOffset or 0)-math.floor(y*3))
     elseif self.storyMode=="cast" then self.castOffset=math.max(0,(self.castOffset or 0)-math.floor(y*3))
@@ -1388,4 +1388,5 @@ require("editor.studio_library").install(Shell)
 require("editor.studio_2d").install(Shell)
 require("editor.studio_cinematic").install(Shell)
 require("editor.studio_event_tools").install(Shell)
+require("editor.studio_layout").install(Shell)
 return Shell

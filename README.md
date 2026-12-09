@@ -149,3 +149,6 @@ Corrigida a cópia de assets no teste gráfico (CI 0.29 falhou por arquivo ausen
 
 ## Editor 0.31 — validação da distribuição
 Novo diagnóstico `love . --alpha-check`: executa a demonstração no backend real, testa animação, botões do minijogo por mouse, vitória, derrota e rota sem jogo, sem gravar documentos ou saves. CI exige o diagnóstico no `.love` e no ZIP extraído antes do upload dos artefatos, e inclui `SHA256SUMS.txt`. O pacote continua dependente de LÖVE 11.5. CI 0.30 ainda em execução durante a preparação; 0.31 pendente. Homologação Windows e release pública pendentes.
+
+## Editor 0.32 — reconstrução dos ambientes
+Referências aprovadas: VN simples inspirada no Kocho e áreas 2D/animação inspiradas na organização desktop do Godot. Cabeçalho compacto, navegação de projeto por categorias à esquerda, lista de cenas narrativas ao lado do palco, ações da fala abaixo, árvore compacta e recursos no canto inferior esquerdo, inspetor à direita e timeline abaixo do palco. Eventos/mapas em modos locais. Sem alterar runtime ou branch alpha-1. CI e avaliação visual pelo criador pendentes.

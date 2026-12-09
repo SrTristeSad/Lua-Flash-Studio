@@ -7,7 +7,7 @@ local kinds={say="Diálogo",choice="Escolhas",["end"]="Final",branch="Condição
 function Nav.install(Shell)
   function Shell:goHome()
     self:_setTab("node");self.screen=self.c:document() and "home" or "projects"
-    self.homeOffset=0;self.view=nil;self.markers={};self.inspectorRect=nil;self.storyStage:clear()
+    self.homeOffset=0;self.homeCategory="story";self.view=nil;self.markers={};self.inspectorRect=nil;self.storyStage:clear()
   end
   function Shell:_openItem(kind,id)
     self:_setTab(kind);self.advanced=kind=="scene"
@@ -87,8 +87,9 @@ function Nav.install(Shell)
     self.view=nil;self.markers={};self.inspectorRect=nil;self.homeRect=r
     local d=self.c:definition()
     local projects=self.screen=="projects" or not d
-    self:_text(projects and "Seus projetos" or "História",r.x+18,r.y+12,"accent")
-    self:_text(projects and "Abra um projeto ou crie uma visual novel." or "Abra um elemento para editar. Crie novos elementos na barra inferior.",r.x+18,r.y+33,"muted")
+    r=self:_homeNavigation(r,projects)
+    self:_text(projects and "Seus projetos" or ({story="História",cinematic="Animações",sprites="Sprites",games="Jogos 2D"})[self.homeCategory] or "História",r.x+18,r.y+12,"accent")
+    self:_text(projects and "Abra um projeto ou crie uma visual novel." or "Selecione um item para editar.",r.x+18,r.y+33,"muted")
     local rows={}
     local function section(label)rows[#rows+1]={header=label}end
     if projects then
@@ -139,6 +140,15 @@ function Nav.install(Shell)
         end
       end
       if games==0 then rows[#rows+1]={title="Nenhum jogo 2D",sub="Use + Novo jogo 2D."}end
+    end
+    if not projects then
+      local filter={story="CENAS NARRATIVAS",cinematic="CENAS DE ANIMAÇÃO",sprites="ANIMAÇÕES DE SPRITES",games="JOGOS 2D"}
+      local chosen=filter[self.homeCategory or "story"];local filtered={};local show=false
+      for _,row in ipairs(rows) do
+        if row.header then show=row.header==chosen
+        elseif show then filtered[#filtered+1]=row end
+      end
+      rows=filtered
     end
     local top=r.y+60;local bottom=r.y+r.h-8
     local count=math.max(1,math.floor((bottom-top)/51))
