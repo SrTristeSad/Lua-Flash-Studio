@@ -1340,7 +1340,11 @@ function Shell:wheel(y,x,mouseY)
   if self.modal or self.dialogueForm or self.drag or self.pan or self.mapStroke or self.mapPan then return end
   if self.tab=="asset" and not self.elementPicker then self.libraryOffset=math.max(0,(self.libraryOffset or 0)-math.floor(y));return end
   if self.elementPicker then self.elementPicker.offset=math.max(0,self.elementPicker.offset-math.floor(y*3));return end
-  if self.screen=="home" or self.screen=="projects" then self.homeOffset=math.max(0,(self.homeOffset or 0)-math.floor(y*3));return end
+  if self.screen=="home" or self.screen=="projects" then
+    self.homeOffset=math.max(0,math.min(self.homeMaxOffset or 0,(self.homeOffset or 0)-math.floor(y*3)))
+    if self.screen=="home" then self.historyListOffset=self.homeOffset end
+    return
+  end
   if x and inside(self.resourceDockRect,x,mouseY) then self.dockOffset=math.max(0,(self.dockOffset or 0)-math.floor(y*3));return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
     if self.storyMode=="theme" then self.themeOffset=math.max(0,(self.themeOffset or 0)-math.floor(y*3))

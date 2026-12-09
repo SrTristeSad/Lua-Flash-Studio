@@ -155,3 +155,6 @@ Referências aprovadas: VN simples inspirada no Kocho e áreas 2D/animação ins
 
 ## Editor 0.33 — fluxo de criação confirmado
 Correção do layout 0.32: Projetos em uma tela, História com lista única das cenas narrativas, animações, sprites e minigames, três ações de criação no rodapé. Editor narrativo sem barra lateral: palco, ferramentas da cena embaixo e opções avançadas em telas próprias. O inspetor, árvore e timeline permanecem nos ambientes 2D/animação. Nenhuma alteração de runtime ou formato. CI 0.32 aprovado (48194311104); CI 0.33 e avaliação visual pendentes.
+
+## Editor 0.34 — navegação do fluxo confirmado
+A abertura normal inicia em Projetos, sem abrir automaticamente o primeiro projeto; a amostra explícita continua abrindo História. Projetos legados permanecem acessíveis. História mantém as três ações no rodapé, oferece rolagem com mouse e setas e restaura a posição da lista ao voltar de um elemento. Seletores contextuais não deixam ações globais disponíveis atrás deles. Teste de capturas agora percorre as linhas clicáveis reais de projeto, narrativa, animação e minigame. CI 0.33 aprovado (48199116767), capturas disponíveis no artefato 16236086166; CI 0.34 pendente. Não há homologação visual do criador ainda.

@@ -1,4 +1,4 @@
-# Alpha 1 — checklist Windows (Editor 0.33)
+# Alpha 1 — checklist Windows (Editor 0.34)
 
 Status: aguardando verificação manual. Não é uma versão comercial nem um instalador autônomo.
 Requisitos: LÖVE 11.5 instalado, Windows compatível com LÖVE, pasta extraída e gravável para os arquivos de autoria no diretório de dados do usuário.
@@ -8,10 +8,10 @@ Requisitos: LÖVE 11.5 instalado, Windows compatível com LÖVE, pasta extraída
 2. Execute Editor.bat. A janela deve abrir sem erro. Se LÖVE não for localizado, o launcher informa a dependência.
 3. Execute Demo.bat para jogar a demonstração original.
 4. Execute Sample.bat para instalar/abrir a cópia editável. Repetir a operação não deve substituir alterações.
-5. Alternativa multiplataforma: `love Lua-Flash-Studio-Alpha-0.33.love --editor --alpha-sample`.
+5. Alternativa multiplataforma: `love Lua-Flash-Studio-Alpha-0.34.love --editor --alpha-sample`.
 
 ## Diagnóstico automático opcional
-Execute `love Lua-Flash-Studio-Alpha-0.33.love --alpha-check` em um terminal. Deve encerrar com código 0 após percorrer as três rotas. Não grava saves ou documentos. O CI executa esse diagnóstico tanto no `.love` quanto no ZIP extraído e confere SHA-256; isso não substitui os testes de Windows.
+Execute `love Lua-Flash-Studio-Alpha-0.34.love --alpha-check` em um terminal. Deve encerrar com código 0 após percorrer as três rotas. Não grava saves ou documentos. O CI executa esse diagnóstico tanto no `.love` quanto no ZIP extraído e confere SHA-256; isso não substitui os testes de Windows.
 
 ## Testes manuais (todos pendentes)
 - [ ] Criar projeto vazio, importar PNG, adicionar nó filho e mover objeto.

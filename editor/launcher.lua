@@ -17,14 +17,13 @@ function Launcher.install(args)
   elseif fs.getInfo("editor-workspace/project.lfs","file") then
     c:open();c.status="Legacy workspace opened; files retained"
   else
-    local list=store:list()
-    if #list>0 then c:open(list[1]) else c.status="Create a new project or open an existing ID" end
+    c.status="Abra um projeto ou crie um novo."
   end
-  love.window.setTitle("Lua-Flash Studio | Editor 0.33")
+  love.window.setTitle("Lua-Flash Studio | Editor 0.34")
   local w,h=love.graphics.getDimensions()
   local shell=Shell.new(c,{graphics=love.graphics,font=love.graphics.newFont(12),width=w,height=h,
     physics=love.physics,audio=love.audio,getClipboard=love.system.getClipboardText,setClipboard=love.system.setClipboardText,mediaAdapter=function(storage)return MediaLove.adapter(love,assert(storage.createExclusive))end,factories={challenge=Platform.new},quit=function()love.event.quit()end})
-  shell:goHome()
+  if sample and c:document() then shell:goHome() else shell:showProjects() end
   love.draw=function()shell:draw()end
   love.update=function(dt)shell:update(dt)end
   love.resize=function(w,h)if w>0 and h>0 then shell:resize(w,h)end end

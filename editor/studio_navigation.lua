@@ -6,10 +6,17 @@ local function slug(v)return (v:gsub("[^A-Za-z0-9_%-]","_"):gsub("_+","_"):sub(1
 local kinds={say="Diálogo",choice="Escolhas",["end"]="Final",branch="Condição",set="Variáveis",call="Chamar cena",["return"]="Retornar",chapter="Capítulo",minigame="Jogo 2D"}
 function Nav.install(Shell)
   function Shell:goHome()
-    self:_setTab("node");self.screen=self.c:document() and "home" or "projects"
-    self.homeOffset=0;self.advanced=false;self.view=nil;self.markers={};self.inspectorRect=nil;self.storyStage:clear()
+    local doc=self.c:document()
+    self:_setTab("node");self.screen=doc and "home" or "projects"
+    if self.historyListDoc~=doc then self.historyListDoc=doc;self.historyListOffset=0 end
+    self.homeOffset=doc and (self.historyListOffset or 0) or 0
+    self.advanced=false;self.view=nil;self.markers={};self.inspectorRect=nil;self.storyStage:clear()
+  end
+  function Shell:showProjects()
+    self:goHome();self.screen="projects";self.homeOffset=0
   end
   function Shell:_openItem(kind,id)
+    if self.screen=="home" then self.historyListOffset=self.homeOffset end
     self:_setTab(kind);self.advanced=kind=="scene"
     if kind=="node" then self.storyMode="stage" end
     self.c:select(kind,id,self.c.sceneId)
@@ -48,7 +55,7 @@ function Nav.install(Shell)
     if #rows>0 then self.c:select(kind,rows[1].id,self.c.sceneId) end
   end
   function Shell:_studioHome(r)
-    self.view=nil;self.markers={};self.inspectorRect=nil;self.homeRect=r
+    self.view=nil;self.markers={};self.inspectorRect=nil;self.homeRect=r;self.homeRows={}
     local d=self.c:definition()
     local projects=self.screen=="projects" or not d
     self:_text(projects and "Seus projetos" or "História",r.x+18,r.y+10,"accent")
@@ -58,14 +65,14 @@ function Nav.install(Shell)
     if projects then
       section("PROJETOS")
       for _,id in ipairs(self.c.store and self.c.store:list() or {}) do local name=id
-        rows[#rows+1]={title=name,sub="Projeto salvo",open=function()if self.c:open(name) then self:goHome()end end}
+        rows[#rows+1]={key="project:"..name,title=name,sub="Projeto salvo",open=function()if self.c:open(name) then self:goHome()end end}
       end
       if d then
         local found=false
         for _,row in ipairs(rows) do
           if row.title==d.id then row.title=d.title;row.sub="Projeto atual";row.open=function()self:goHome()end;found=true end
         end
-        if not found then rows[#rows+1]={title=d.title,sub="Projeto atual",open=function()self:goHome()end} end
+        if not found then rows[#rows+1]={key="project:"..d.id,title=d.title,sub="Projeto atual",open=function()self:goHome()end} end
       end
       if #rows==1 then rows[#rows+1]={title="Nenhum projeto",sub="Use + Novo projeto."}end
     else
@@ -85,34 +92,49 @@ function Nav.install(Shell)
         local bg=n.view and n.view.background and d.catalog and d.catalog.backgrounds and d.catalog.backgrounds[n.view.background]
         local game=n.kind=="minigame" and d.games[n.scene]
         local label=type(game)=="table" and game.cinematic and ("Animação · "..game.scene) or kinds[n.kind] or n.kind
-        rows[#rows+1]={title=name,sub=label..(n.text and " · "..n.text:gsub("\n"," ") or ""),asset=bg and bg.asset,open=function()self:_openItem("node",name)end,tag="Cena"}
+        rows[#rows+1]={key="node:"..name,title=name,sub=label..(n.text and " · "..n.text:gsub("\n"," ") or ""),asset=bg and bg.asset,open=function()self:_openItem("node",name)end,tag="Cena"}
       end
       if #ids==0 then rows[#rows+1]={title="Nenhuma cena",sub="Crie uma cena abaixo."}end
       section("CENAS DE ANIMAÇÃO")
       local cinematics=keys(d.cinematics)
       for _,id in ipairs(cinematics) do local name=id;local s=d.scenes[name]
-        rows[#rows+1]={title=name,sub=#s.objects.." nós · composição cinematográfica",tag="Anim.",open=function()self:_openItem("scene",name)end}
+        rows[#rows+1]={key="scene:"..name,title=name,sub=#s.objects.." nós · composição cinematográfica",tag="Anim.",open=function()self:_openItem("scene",name)end}
       end
       if #cinematics==0 then rows[#rows+1]={title="Nenhuma cena de animação",sub="Use + Nova animação."}end
       section("ANIMAÇÕES DE SPRITES")
       rows[#rows+1]={title="+ Nova animação de sprites",sub="Criar uma sequência de quadros de um atlas",open=function()self:_newAnimation()end}
       local animations=keys(d.animations)
       for _,id in ipairs(animations) do local name=id;local a=d.animations[name]
-        rows[#rows+1]={title=name,sub="Animação de sprites",asset=a.asset,tag="Anim.",open=function()self:_openItem("animation",name)end}
+        rows[#rows+1]={key="animation:"..name,title=name,sub="Animação de sprites",asset=a.asset,tag="Anim.",open=function()self:_openItem("animation",name)end}
       end
       section("MINIGAMES")
       local scenes=keys(d.scenes)
       local games=0
       for _,id in ipairs(scenes) do local name=id;local s=d.scenes[name]
         if not (d.cinematics and d.cinematics[name]) then
-          games=games+1;rows[#rows+1]={title=name,sub=tostring(#s.objects).." nós",tag="2D",open=function()self:_openItem("scene",name)end}
+          games=games+1;rows[#rows+1]={key="scene:"..name,title=name,sub=tostring(#s.objects).." nós",tag="2D",open=function()self:_openItem("scene",name)end}
         end
       end
       if games==0 then rows[#rows+1]={title="Nenhum jogo 2D",sub="Use + Novo minigame."}end
     end
     local top=r.y+60;local bottom=r.y+r.h-8
-    local count=math.max(1,math.floor((bottom-top)/51))
-    self.homeOffset=math.max(0,math.min(self.homeOffset or 0,math.max(0,#rows-count)))
+    -- Compute the final page from actual row heights (section headings are shorter).
+    local available=math.max(51,bottom-top)
+    local function height(row)return row.header and 27 or 51 end
+    local used,maxOffset=0,#rows
+    for i=#rows,1,-1 do
+      local h=height(rows[i])
+      if used+h>available then break end
+      used=used+h;maxOffset=i-1
+    end
+    maxOffset=math.max(0,math.min(#rows-1,maxOffset))
+    self.homeMaxOffset=maxOffset
+    self.homeOffset=math.max(0,math.min(self.homeOffset or 0,maxOffset))
+    if not projects then self.historyListOffset=self.homeOffset end
+    if maxOffset>0 then
+      self:_button(rect(r.x+r.w-84,r.y+9,32,28),"↑",function()self.homeOffset=math.max(0,self.homeOffset-3)end)
+      self:_button(rect(r.x+r.w-45,r.y+9,32,28),"↓",function()self.homeOffset=math.min(maxOffset,self.homeOffset+3)end)
+    end
     local y=top
     for i=self.homeOffset+1,#rows do
       local row=rows[i];local h=row.header and 27 or 51
@@ -124,7 +146,10 @@ function Nav.install(Shell)
         elseif row.tag then self:_fill(rect(rr.x+4,rr.y+5,56,36),"bar");self:_text(row.tag,rr.x+12,rr.y+15,"accent");x=rr.x+70 end
         self.g.setScissor(x,rr.y,math.max(1,rr.x+rr.w-x-40),rr.h)
         self:_text(row.title,x,rr.y+4);self:_text(row.sub,x,rr.y+23,"muted");self.g.setScissor()
-        if row.open then self:_text(">",rr.x+rr.w-22,rr.y+14,"accent");self.hits[#self.hits+1]={r=rr,fn=row.open}end
+        if row.open then
+          if row.key then self.homeRows[row.key]=rr end
+          self:_text(">",rr.x+rr.w-22,rr.y+14,"accent");self.hits[#self.hits+1]={r=rr,fn=row.open}
+        end
       end
       y=y+h
     end

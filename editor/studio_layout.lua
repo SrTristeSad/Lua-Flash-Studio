@@ -15,9 +15,15 @@ function M.install(Shell)
       label(self,rect(9,4,w-18,28),"Lua-Flash Studio","accent")
       return
     end
+    -- A contextual picker is its own page. Never leave project actions active behind it.
+    if self.elementPicker then
+      self:_button(rect(5,4,86,28),"< Voltar",function()self.elementPicker=nil end)
+      label(self,rect(98,4,w-104,28),"Lua-Flash Studio","accent")
+      return
+    end
     self:_button(rect(5,4,86,28),home and "< Projetos" or "< História",function()
       if self.elementPicker then self.elementPicker=nil
-      elseif home then self:goHome();self.screen="projects"
+      elseif home then self:showProjects()
       else self:goHome() end
     end)
     local title=home and "História" or self.tab=="node" and "Cena narrativa" or self.tab=="asset" and "Recursos" or self.tab=="animation" and "Sprites" or self:_isCinematic() and "Animação" or "Minigame"

@@ -23,21 +23,39 @@ local function run()
   local function press(r)
     assert(r);s:pointer("down",r.x+r.w/2,r.y+r.h/2,1)
   end
-  s:goHome();s.screen="projects";capture("01-projetos")
+  s:showProjects();capture("01-projetos")
   assert(s.homeActions.new and s.homeRect.x==0)
-  s:goHome();capture("02-historia")
+  press(s.homeRows["project:"..id]);assert(s.screen=="home")
+  capture("02-historia")
   assert(s.homeActions.scene and s.homeActions.cinematic and s.homeActions.game)
   for _,r in pairs(s.homeActions) do assert(r.y>=s.homeRect.y+s.homeRect.h) end
   press(s.homeActions.scene);assert(s.modal);s:keypressed("escape")
-  s:_openItem("node","intro");capture("03-cena-narrativa")
+  press(s.homeRows["node:intro"]);assert(s.screen=="editor" and c.selection.id=="intro")
+  capture("03-cena-narrativa")
   assert(not s.storyNavRect and s.storyRect.w==960)
   press(s.storyActions.options);assert(s.elementPicker);capture("04-opcoes-narrativas")
   s:keypressed("escape")
-  s:_openItem("scene","opening");capture("05-animacao")
+  s:goHome();s:draw()
+  -- Navigate to the actual rows rather than invoking the editors directly.
+  local function openRow(key)
+    for _=1,30 do
+      s:draw()
+      if s.homeRows[key] then
+        local offset=s.homeOffset
+        press(s.homeRows[key]);assert(s.screen=="editor")
+        return offset
+      end
+      s:wheel(-1,100,150)
+    end
+    error("unreachable history row: "..key)
+  end
+  local offset=openRow("scene:opening");capture("05-animacao")
   assert(s:_isCinematic() and s.objectListRect and s.inspectorRect)
-  s:_openItem("scene","puzzle");capture("06-minigame")
+  s:goHome();s:draw();assert(s.homeOffset==offset)
+  openRow("scene:puzzle");capture("06-minigame")
   assert(not s:_isCinematic() and s.objectListRect and s.inspectorRect)
   s:goHome();s:resize(640,400);capture("07-historia-640x400")
+  s:wheel(-100,100,150);s:draw();assert(s.homeOffset==s.homeMaxOffset and s.homeRows["scene:puzzle"])
   s:_openItem("node","intro");capture("08-narrativa-640x400")
   assert(s.storyRect.w==640 and not s.storyNavRect)
   s:quit()
