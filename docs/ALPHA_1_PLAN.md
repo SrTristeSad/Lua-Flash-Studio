@@ -61,3 +61,5 @@ Creator reported that the interface did not match prior decisions. Restore simpl
 
 ## VN-first development (0.36)
 Creator paused independent animation and minigame work and requested professional UI. Default authoring hides extension creation; legacy tools are opt-in via project menu, preserving runtime, project data and Alpha 1. First reusable editor UI primitives introduced, not a completed toolkit. 0.35 CI failed at real editor smoke choice text assertion (48206042154); replace field edit with validated patchChoice transaction, improve diagnostics. 0.36 CI pending.
+
+- 0.37: reusable geometric line icons, icon buttons and navigational cues. Fix single-line input pattern (literal escaped backslashes matched letters r/n rather than CR/LF); add direct regression assertions. 0.36 CI 48216092401 failed at choice text; 0.37 pending. No new minigame/animation features.

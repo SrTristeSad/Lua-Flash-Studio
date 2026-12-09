@@ -31,11 +31,12 @@ function Shell:resize(w,h)
 end
 function Shell:_fill(r,color) UI.fill(self.g,r,color) end
 function Shell:_text(t,x,y,color) UI.text(self.g,t,x,y,color) end
-function Shell:_button(r,label,fn,active,variant)
-  UI.button(self.g,self.font,r,label,active,self.mouseX,self.mouseY,variant)
+function Shell:_button(r,label,fn,active,variant,icon)
+  UI.button(self.g,self.font,r,label,active,self.mouseX,self.mouseY,variant,icon)
   self.hits[#self.hits+1]={r=r,fn=fn}
 end
 function Shell:_row(r) UI.row(self.g,r,self.mouseX,self.mouseY) end
+function Shell:_icon(name,x,y,size,color) UI.icon(self.g,name,x,y,size,color) end
 function Shell:_field(r,focus) UI.field(self.g,r,focus) end
 function Shell:_modalSurface(r) UI.modal(self.g,r) end
 function Shell:_scrollbar(r,offset,maxOffset) UI.scrollbar(self.g,r,offset,maxOffset) end
@@ -1202,7 +1203,7 @@ function Shell:textinput(text)
   if self.c.preview.player then return self.c.preview.player:dispatch("textinput",text) end
   if self.dialogueForm and not self.modal then return self:_dialogueInput(text) end
   if self.modal then
-    if not self.modal.multiline then text=text:gsub("[\\r\\n]"," ") end
+    if not self.modal.multiline then text=text:gsub("[\r\n]"," ") end
     local ok,err=pcall(Buffer.insert,self.modal,text);if not ok then self.c.status=tostring(err) end
   end
 end

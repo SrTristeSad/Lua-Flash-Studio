@@ -23,7 +23,7 @@ function E.install(Shell)
       if item.asset and d then self:_assetThumb(d,item.asset,rect(rr.x+5,rr.y+4,66,43));x=rr.x+82 end
       self.g.setScissor(x,rr.y,math.max(1,rr.x+rr.w-x-32),rr.h)
       self:_text(item.title,x,rr.y+5);self:_text(item.sub or "",x,rr.y+25,"muted");self.g.setScissor()
-      self:_text(">",rr.x+rr.w-22,rr.y+15,"accent")
+      self:_icon("forward",rr.x+rr.w-28,rr.y+17,17,"muted")
       self.hits[#self.hits+1]={r=rr,fn=function()
         if p.doc~=self.c:document() or (p.doc and p.revision~=p.doc.revision) then self.elementPicker=nil;return end
         self.elementPicker=nil;item.fn()

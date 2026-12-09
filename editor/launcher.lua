@@ -19,7 +19,7 @@ function Launcher.install(args)
   else
     c.status="Abra um projeto ou crie um novo."
   end
-  love.window.setTitle("Lua-Flash Studio | Editor 0.36")
+  love.window.setTitle("Lua-Flash Studio | Editor 0.37")
   local w,h=love.graphics.getDimensions()
   local shell=Shell.new(c,{graphics=love.graphics,font=love.graphics.newFont(12),width=w,height=h,
     physics=love.physics,audio=love.audio,getClipboard=love.system.getClipboardText,setClipboard=love.system.setClipboardText,mediaAdapter=function(storage)return MediaLove.adapter(love,assert(storage.createExclusive))end,factories={challenge=Platform.new},quit=function()love.event.quit()end})

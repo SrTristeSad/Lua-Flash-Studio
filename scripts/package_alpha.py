@@ -4,7 +4,7 @@ from hashlib import sha256
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "0.36"
+VERSION = "0.37"
 NAME = f"Lua-Flash-Studio-Alpha-{VERSION}"
 DIST = ROOT / "dist"
 RUNTIME = ("engine", "editor", "examples", "assets")

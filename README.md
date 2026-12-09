@@ -164,3 +164,6 @@ Preserva o fluxo 0.34. Clique na caixa de diálogo do palco para editar a fala o
 
 ## Editor 0.36 — foco visual novel
 Minigames e animações independentes ficam fora da criação padrão. Acesso às ferramentas legadas pelo menu Projeto; nenhum recurso ou referência existente é excluído. Nova camada editor/ui.lua centraliza cores, botões, estados hover, bordas, campos, superfícies de diálogo, linhas e indicador de rolagem. Mantida a organização Projetos > História > Cena. Corrigido caminho de edição de escolhas com comando transacional patchChoice. CI 0.35 falhou no teste de edição de texto de escolha (48206042154); CI 0.36 pendente. Ainda não é uma biblioteca completa, nem homologação visual ou Windows.
+
+## Editor 0.37 — controles e ícones
+Ícones vetoriais originais reutilizáveis sem dependências, botões com ícone e texto, indicadores de navegação e listas mais legíveis. Corrige o filtro de entrada de uma linha que interpretava barras invertidas literais no padrão Lua e removia r/n; regressão explícita para nomes e escolhas. CI 0.36 falhou no texto da escolha (48216092401); 0.37 pendente. Foco VN mantido, ferramentas legadas opcionais, sem mudanças no runtime.

@@ -134,8 +134,8 @@ function Nav.install(Shell)
     self.homeOffset=math.max(0,math.min(self.homeOffset or 0,maxOffset))
     if not projects then self.historyListOffset=self.homeOffset end
     if maxOffset>0 then
-      self:_button(rect(r.x+r.w-84,r.y+9,32,28),"↑",function()self.homeOffset=math.max(0,self.homeOffset-3)end)
-      self:_button(rect(r.x+r.w-45,r.y+9,32,28),"↓",function()self.homeOffset=math.min(maxOffset,self.homeOffset+3)end)
+      self:_button(rect(r.x+r.w-84,r.y+9,32,28),"",function()self.homeOffset=math.max(0,self.homeOffset-3)end,false,"quiet","up")
+      self:_button(rect(r.x+r.w-45,r.y+9,32,28),"",function()self.homeOffset=math.min(maxOffset,self.homeOffset+3)end,false,"quiet","down")
     end
     local y=top
     for i=self.homeOffset+1,#rows do
@@ -145,12 +145,14 @@ function Nav.install(Shell)
       else
         local rr=rect(r.x+18,y,r.w-44,h-5);self:_row(rr);local x=rr.x+12
         if row.asset and d then self:_assetThumb(d,row.asset,rect(rr.x+4,rr.y+3,70,40));x=rr.x+84
-        elseif row.tag then self:_fill(rect(rr.x+4,rr.y+5,56,36),"bar");self:_text(row.tag,rr.x+12,rr.y+15,"accent");x=rr.x+70 end
+        elseif row.open then
+          self:_icon(projects and "folder" or "scene",rr.x+14,rr.y+12,22,"accent");x=rr.x+48
+        end
         self.g.setScissor(x,rr.y,math.max(1,rr.x+rr.w-x-40),rr.h)
         self:_text(row.title,x,rr.y+4);self:_text(row.sub,x,rr.y+23,"muted");self.g.setScissor()
         if row.open then
           if row.key then self.homeRows[row.key]=rr end
-          self:_text(">",rr.x+rr.w-22,rr.y+14,"accent");self.hits[#self.hits+1]={r=rr,fn=row.open}
+          self:_icon("forward",rr.x+rr.w-28,rr.y+14,17,"muted");self.hits[#self.hits+1]={r=rr,fn=row.open}
         end
       end
       y=y+h

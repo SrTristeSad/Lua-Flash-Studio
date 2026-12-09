@@ -28,9 +28,9 @@ function M.install(Shell)
     end)
     local title=home and "História" or self.tab=="node" and "Cena narrativa" or self.tab=="asset" and "Recursos" or self.tab=="animation" and "Sprites" or self:_isCinematic() and "Animação" or "Minigame"
     label(self,rect(98,4,math.max(1,w-290),28),title.."  /  "..d.title..(doc:isDirty() and " *" or ""),"text")
-    self:_button(rect(w-182,4,70,28),"Salvar",function()self.c:save()end,false,"quiet")
-    self:_button(rect(w-108,4,70,28),"Jogar",function()self:_preview()end,true)
-    self:_button(rect(w-34,4,29,28),"...",function()
+    self:_button(rect(w-182,4,70,28),"Salvar",function()self.c:save()end,false,"quiet","save")
+    self:_button(rect(w-108,4,70,28),"Jogar",function()self:_preview()end,true,nil,"play")
+    self:_button(rect(w-34,4,29,28),"",function()
       if self.elementPicker then return end
       if self.screen=="editor" and self.tab=="node" then self:_storyOptions();return end
       self:_choose("Projeto",{
@@ -42,7 +42,7 @@ function M.install(Shell)
           self.showExtensions=not self.showExtensions;self:goHome()
         end}
       })
-    end)
+    end,false,"quiet","menu")
   end
   function Shell:_homeFooter(r)
     self:_fill(r,"bar")
@@ -62,7 +62,9 @@ function M.install(Shell)
     local bw=(r.w-16-(#items-1)*6)/#items
     for i,item in ipairs(items) do
       local rr=rect(r.x+8+(i-1)*(bw+6),r.y+5,bw,36)
-      self.homeActions[item[1]]=rr;self:_button(rr,item[2],item[3],i==1)
+      self.homeActions[item[1]]=rr
+      local icon=item[1]=="resources" and "folder" or "plus"
+      self:_button(rr,item[2]:gsub("^%+ ",""),item[3],i==1,nil,icon)
     end
   end
   function Shell:_storyOptions()
@@ -96,7 +98,8 @@ function M.install(Shell)
     self.storyActions={}
     for i,item in ipairs(actions) do
       local rr=rect(footer.x+6+(i-1)*(bw+6),footer.y+4,bw,32)
-      self.storyActions[item[1]]=rr;self:_button(rr,item[2],item[3],i==1 and self.storyMode=="stage" and not self.advanced)
+      self.storyActions[item[1]]=rr
+      self:_button(rr,item[2],item[3],i==1 and self.storyMode=="stage" and not self.advanced,nil,({"scene","play","menu"})[i])
     end
     return stage
   end
