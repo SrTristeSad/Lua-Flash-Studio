@@ -67,14 +67,14 @@ function L.install(Shell)
     local choices=f.kind=="choices"
     local w=math.min(640,self.width-32);local h=math.min(choices and 236 or 360,self.height-32)
     local r=rect((self.width-w)/2,(self.height-h)/2,w,h)
-    self:_fill(r,"bar")
+    self:_modalSurface(r)
     self:_text(choices and "Criar escolhas" or f.append and "Nova fala" or "Editar fala",r.x+16,r.y+12,"accent")
     self:_text(choices and "Primeira escolha" or "Personagem que fala",r.x+16,r.y+37,"muted")
     self:_text(choices and "Segunda escolha" or "Diálogo",r.x+16,r.y+105,"muted")
     local sr=rect(r.x+16,r.y+57,w-32,36);local br=rect(r.x+16,r.y+125,w-32,choices and 36 or h-181)
     local function field(name,rr,multi)
       local b=f[name];local focus=f.field==name
-      self:_fill(rr,focus and "selected" or "bg")
+      self:_field(rr,focus)
       g.setScissor(rr.x+2,rr.y+2,rr.w-4,rr.h-4)
       local before=b.value:sub(1,b.cursor)
       local value=focus and before.."|"..b.value:sub(b.cursor+1) or b.value

@@ -59,7 +59,7 @@ function Nav.install(Shell)
     local d=self.c:definition()
     local projects=self.screen=="projects" or not d
     self:_text(projects and "Seus projetos" or "História",r.x+18,r.y+10,"accent")
-    self:_text(projects and "Abra ou crie um projeto." or "Selecione uma cena, animação ou minigame.",r.x+18,r.y+31,"muted")
+    self:_text(projects and "Abra ou crie um projeto." or "Selecione uma cena para editar a história.",r.x+18,r.y+31,"muted")
     local rows={}
     local function section(label)rows[#rows+1]={header=label}end
     if projects then
@@ -95,6 +95,7 @@ function Nav.install(Shell)
         rows[#rows+1]={key="node:"..name,title=name,sub=label..(n.text and " · "..n.text:gsub("\n"," ") or ""),asset=bg and bg.asset,open=function()self:_openItem("node",name)end,tag="Cena"}
       end
       if #ids==0 then rows[#rows+1]={title="Nenhuma cena",sub="Crie uma cena abaixo."}end
+      if self.showExtensions then
       section("CENAS DE ANIMAÇÃO")
       local cinematics=keys(d.cinematics)
       for _,id in ipairs(cinematics) do local name=id;local s=d.scenes[name]
@@ -116,6 +117,7 @@ function Nav.install(Shell)
         end
       end
       if games==0 then rows[#rows+1]={title="Nenhum jogo 2D",sub="Use + Novo minigame."}end
+      end
     end
     local top=r.y+60;local bottom=r.y+r.h-8
     -- Compute the final page from actual row heights (section headings are shorter).
@@ -141,7 +143,7 @@ function Nav.install(Shell)
       if y+h>bottom then break end
       if row.header then self:_text(row.header,r.x+18,y+5,"muted")
       else
-        local rr=rect(r.x+18,y,r.w-36,h-5);self:_fill(rr,"panel");local x=rr.x+12
+        local rr=rect(r.x+18,y,r.w-44,h-5);self:_row(rr);local x=rr.x+12
         if row.asset and d then self:_assetThumb(d,row.asset,rect(rr.x+4,rr.y+3,70,40));x=rr.x+84
         elseif row.tag then self:_fill(rect(rr.x+4,rr.y+5,56,36),"bar");self:_text(row.tag,rr.x+12,rr.y+15,"accent");x=rr.x+70 end
         self.g.setScissor(x,rr.y,math.max(1,rr.x+rr.w-x-40),rr.h)
@@ -153,6 +155,7 @@ function Nav.install(Shell)
       end
       y=y+h
     end
+    self:_scrollbar(rect(r.x+r.w-16,top,5,bottom-top),self.homeOffset,maxOffset)
   end
 end
 return Nav

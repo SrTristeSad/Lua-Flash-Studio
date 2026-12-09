@@ -58,3 +58,6 @@ Creator reported that the interface did not match prior decisions. Restore simpl
 - 0.34: preserve approved 0.33 layout, fix project-first startup, history list position and scroll bounds, disable global actions during contextual pickers, and exercise actual project/story/scene row clicks in layout capture tests. 0.33 CI 48199116767 passed; screenshots artifact 16236086166. 0.34 CI pending. Core and Alpha 1 unchanged.
 
 - 0.35: preserve confirmed screen flow; simplify narrative authoring with clickable dialogue, single two-choice creation form, contextual text and destination editing preserving option metadata, transactional cancellation/undo checks, three additional captures. 0.34 CI 48200413302 passed; 0.35 pending. No runtime or Alpha 1 change.
+
+## VN-first development (0.36)
+Creator paused independent animation and minigame work and requested professional UI. Default authoring hides extension creation; legacy tools are opt-in via project menu, preserving runtime, project data and Alpha 1. First reusable editor UI primitives introduced, not a completed toolkit. 0.35 CI failed at real editor smoke choice text assertion (48206042154); replace field edit with validated patchChoice transaction, improve diagnostics. 0.36 CI pending.

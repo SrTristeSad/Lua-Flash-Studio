@@ -28,8 +28,8 @@ function M.install(Shell)
     end)
     local title=home and "História" or self.tab=="node" and "Cena narrativa" or self.tab=="asset" and "Recursos" or self.tab=="animation" and "Sprites" or self:_isCinematic() and "Animação" or "Minigame"
     label(self,rect(98,4,math.max(1,w-290),28),title.."  /  "..d.title..(doc:isDirty() and " *" or ""),"text")
-    self:_button(rect(w-182,4,70,28),"Salvar",function()self.c:save()end)
-    self:_button(rect(w-108,4,70,28),"Jogar",function()self:_preview()end)
+    self:_button(rect(w-182,4,70,28),"Salvar",function()self.c:save()end,false,"quiet")
+    self:_button(rect(w-108,4,70,28),"Jogar",function()self:_preview()end,true)
     self:_button(rect(w-34,4,29,28),"...",function()
       if self.elementPicker then return end
       if self.screen=="editor" and self.tab=="node" then self:_storyOptions();return end
@@ -37,7 +37,10 @@ function M.install(Shell)
         {title="Recursos",sub="Biblioteca de imagens, atlas e áudio",fn=function()self:_selectWorkspace("asset")end},
         {title="Tema da história",sub="Aparência da narrativa",fn=function()if d.story then self:_selectWorkspace("node");self.advanced=false;self.storyMode="theme" else self.c.status="Crie uma história primeiro." end end},
         {title="Desfazer",sub="Ctrl+Z",fn=function()self.c:history(false)end},
-        {title="Refazer",sub="Ctrl+Y",fn=function()self.c:history(true)end}
+        {title="Refazer",sub="Ctrl+Y",fn=function()self.c:history(true)end},
+        {title=self.showExtensions and "Ocultar ferramentas legadas" or "Ferramentas legadas",sub="Animações e minigames: desenvolvimento suspenso",fn=function()
+          self.showExtensions=not self.showExtensions;self:goHome()
+        end}
       })
     end)
   end
@@ -45,11 +48,15 @@ function M.install(Shell)
     self:_fill(r,"bar")
     local items
     if self.screen=="projects" then
-      items={{"new"," + Novo projeto",function()self:_createProject()end},{"standalone","+ Projeto 2D",function()self:_new("scene")end}}
+      items={{"new","+ Novo projeto",function()self:_createProject()end}}
+      if self.showExtensions then items[#items+1]={"standalone","+ Projeto 2D",function()self:_new("scene")end} end
     else
       items={{"scene","+ Nova cena",function()self:_createSceneFromHome()end},
-        {"cinematic","+ Nova animação",function()self:_createCinematicFromHome()end},
-        {"game","+ Novo minigame",function()self:_createGameFromHome()end}}
+        {"resources","Recursos",function()self:_selectWorkspace("asset")end}}
+      if self.showExtensions then
+        items[#items+1]={"cinematic","+ Nova animação",function()self:_createCinematicFromHome()end}
+        items[#items+1]={"game","+ Novo minigame",function()self:_createGameFromHome()end}
+      end
     end
     self.homeActions={}
     local bw=(r.w-16-(#items-1)*6)/#items

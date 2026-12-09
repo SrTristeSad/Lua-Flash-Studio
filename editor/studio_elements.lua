@@ -19,7 +19,7 @@ function E.install(Shell)
     local d=self.c:definition()
     for i=p.offset+1,math.min(#p.items,p.offset+count) do
       local item=p.items[i];local rr=rect(r.x+12,r.y+43+(i-p.offset-1)*56,r.w-24,51)
-      self:_fill(rr,"panel");local x=rr.x+12
+      self:_row(rr);local x=rr.x+12
       if item.asset and d then self:_assetThumb(d,item.asset,rect(rr.x+5,rr.y+4,66,43));x=rr.x+82 end
       self.g.setScissor(x,rr.y,math.max(1,rr.x+rr.w-x-32),rr.h)
       self:_text(item.title,x,rr.y+5);self:_text(item.sub or "",x,rr.y+25,"muted");self.g.setScissor()
@@ -136,10 +136,7 @@ function E.install(Shell)
       local index=i
       items[#items+1]={title=option.text,sub="Destino: "..option.next,fn=function()
         local function update(key,value)
-          local current=self.c:definition().story.nodes[id].options[index]
-          local copy={};for k,v in pairs(current) do copy[k]=v end
-          copy[key]=value
-          if self.c:command("setChoice",id,index,copy) then self:_editSceneChoices(id) end
+          if self.c:command("patchChoice",id,index,key,value) then self:_editSceneChoices(id) end
         end
         self:_choose("Editar escolha",{
           {title="Texto",sub=option.text,fn=function()
@@ -189,6 +186,7 @@ function E.install(Shell)
       end},
       {title="Ir para outra cena",sub="Editar conexão da história",fn=function()self.storyMode="graph";self.graphFocus=true end}
     }
+    if not self.showExtensions then table.remove(items,6);table.remove(items,5) end
     self:_choose("Adicionar elemento à cena",items)
   end
 end

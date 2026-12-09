@@ -76,6 +76,16 @@ function S.setChoice(doc,name,index,definition)
     n.options[index]=copy(definition)
   end)
 end
+function S.patchChoice(doc,name,index,key,value)
+  return doc:edit("Edit choice field",function(d)
+    local n=node(d,name);assert(n.kind=="choice","choice node required")
+    local option=assert(n.options[index],"unknown choice")
+    assert(key=="text" or key=="next","invalid choice field")
+    assert(type(value)=="string" and value:match("%S"),"choice value required")
+    if key=="next" then node(d,value) end
+    option[key]=value
+  end)
+end
 function S.removeChoice(doc,name,index)
   return doc:edit("Remove choice",function(d)
     local n=node(d,name);assert(n.kind=="choice" and n.options[index],"unknown option")

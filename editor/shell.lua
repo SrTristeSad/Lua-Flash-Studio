@@ -14,33 +14,31 @@ local Data=require("engine.game_data")
 local Theme=require("engine.novel_theme")
 local Region=require("engine.activity_region")
 local Brush=require("editor.map_brush")
+local UI=require("editor.ui")
 local Shell={}
 Shell.__index=Shell
-local colors={bg={.09,.10,.13},panel={.15,.17,.21},bar={.19,.21,.26},button={.24,.27,.32},
-  selected={.19,.34,.49},text={.92,.94,.96},muted={.65,.70,.76},accent={.45,.73,.97},stage={.11,.13,.16}}
+local colors=UI.colors
 local function inside(r,x,y) return r and x>=r.x and y>=r.y and x<r.x+r.w and y<r.y+r.h end
 local function rect(x,y,w,h) return {x=x,y=y,w=w,h=h} end
 function Shell.new(controller,options)
   return setmetatable({c=controller,g=options.graphics,font=options.font,options=options,
-    stageView=StageView.new(),storyStage=StoryStage.new(),storyMode="stage",timeline=Timeline.new(),zoom=1,panX=0,panY=0,tool="move",snap=false,inspectorOffset=0,animate=false,width=options.width or 960,height=options.height or 540,tab="scene",screen="editor",advanced=false,offset=0,hits={},closed=false},Shell)
+    stageView=StageView.new(),storyStage=StoryStage.new(),storyMode="stage",timeline=Timeline.new(),zoom=1,panX=0,panY=0,tool="move",snap=false,inspectorOffset=0,animate=false,width=options.width or 960,height=options.height or 540,tab="scene",screen="editor",advanced=false,showExtensions=options.showExtensions==true,offset=0,hits={},closed=false},Shell)
 end
 function Shell:resize(w,h)
   if self.closed then return end
   self.width=w;self.height=h;self.drag=nil;self.pan=nil;self.hits={};self.storyDrag=nil;self.regionDrag=nil;self.mapStroke=nil;self.mapPan=nil
   if self.c.preview.player then self.c.preview.player:resize(w,h) end
 end
-function Shell:_fill(r,color)
-  local g=self.g;g.setColor(colors[color]);g.rectangle("fill",r.x,r.y,r.w,r.h)
-end
-function Shell:_text(t,x,y,color)
-  self.g.setColor(colors[color or "text"]);self.g.print(tostring(t),x,y)
-end
-function Shell:_button(r,label,fn,active)
-  local g=self.g;g.setColor(colors[active and "selected" or "button"]);g.rectangle("fill",r.x,r.y,r.w,r.h,2,2)
-  g.push("all");g.intersectScissor(r.x+2,r.y+1,math.max(1,r.w-4),math.max(1,r.h-2))
-  g.setColor(colors.text);g.printf(label,r.x+3,r.y+math.max(2,(r.h-self.font:getHeight())/2),math.max(1,r.w-6),"center");g.pop()
+function Shell:_fill(r,color) UI.fill(self.g,r,color) end
+function Shell:_text(t,x,y,color) UI.text(self.g,t,x,y,color) end
+function Shell:_button(r,label,fn,active,variant)
+  UI.button(self.g,self.font,r,label,active,self.mouseX,self.mouseY,variant)
   self.hits[#self.hits+1]={r=r,fn=fn}
 end
+function Shell:_row(r) UI.row(self.g,r,self.mouseX,self.mouseY) end
+function Shell:_field(r,focus) UI.field(self.g,r,focus) end
+function Shell:_modalSurface(r) UI.modal(self.g,r) end
+function Shell:_scrollbar(r,offset,maxOffset) UI.scrollbar(self.g,r,offset,maxOffset) end
 function Shell:_prompt(label,value,apply,multiline)
   self.modal=Buffer.new(tostring(value or ""),multiline and 65536 or 256)
   self.modal.label=label;self.modal.apply=apply;self.modal.multiline=multiline==true
@@ -1137,9 +1135,9 @@ function Shell:draw()
       local mw=math.min(w-32,tall and 640 or 380);local mh=tall and math.min(h-40,320) or 128
       local m=rect((w-mw)/2,(h-mh)/2,mw,mh)
       if self.modal.inline then m=rect(stage.x+5,stage.y+stage.h*.37,stage.w-10,stage.h*.63-5) end
-      self:_fill(m,"bar");self:_text(self.modal.label,m.x+12,m.y+10)
+      self:_modalSurface(m);self:_text(self.modal.label,m.x+12,m.y+10)
       local field=rect(m.x+12,m.y+40,m.w-24,m.h-84)
-      self:_fill(field,"bg");g.setScissor(field.x,field.y,field.w,field.h)
+      self:_field(field,true);g.setScissor(field.x,field.y,field.w,field.h)
       if tall then
         local b=self.modal;local shown=b.value:sub(1,b.cursor).."|"..b.value:sub(b.cursor+1)
         local _,lines=self.font:getWrap(shown,math.max(1,field.w-8))
@@ -1245,6 +1243,7 @@ function Shell:keypressed(key,ctrl,shift)
 end
 function Shell:pointer(phase,x,y,button)
   if self.closed then return end
+  self.mouseX=x;self.mouseY=y
   if self.c.preview.player then return self.c.preview.player:dispatch("pointer","mouse",button,phase,x,y,self.width,self.height) end
   if self.dialogueForm or self.elementPicker or self.screen=="home" or self.screen=="projects" or self.tab=="asset" then
     if phase=="down" and button==1 then for i=#self.hits,1,-1 do local hit=self.hits[i];if inside(hit.r,x,y) then hit.fn();return end end end

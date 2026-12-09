@@ -19,7 +19,7 @@ function Launcher.install(args)
   else
     c.status="Abra um projeto ou crie um novo."
   end
-  love.window.setTitle("Lua-Flash Studio | Editor 0.35")
+  love.window.setTitle("Lua-Flash Studio | Editor 0.36")
   local w,h=love.graphics.getDimensions()
   local shell=Shell.new(c,{graphics=love.graphics,font=love.graphics.newFont(12),width=w,height=h,
     physics=love.physics,audio=love.audio,getClipboard=love.system.getClipboardText,setClipboard=love.system.setClipboardText,mediaAdapter=function(storage)return MediaLove.adapter(love,assert(storage.createExclusive))end,factories={challenge=Platform.new},quit=function()love.event.quit()end})
@@ -32,6 +32,7 @@ function Launcher.install(args)
   love.mousepressed=function(x,y,b,t)if not t then shell:pointer("down",x,y,b)end end
   love.mousereleased=function(x,y,b,t)if not t then shell:pointer("up",x,y,b)end end
   love.mousemoved=function(x,y,dx,dy,t)if not t then
+    shell.mouseX=x;shell.mouseY=y
     for _,b in ipairs({1,3}) do if love.mouse.isDown(b) then shell:pointer("move",x,y,b) end end
   end end
   love.wheelmoved=function(_,y)local x,my=love.mouse.getPosition();shell:wheel(y,x,my)end

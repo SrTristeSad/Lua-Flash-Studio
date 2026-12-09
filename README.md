@@ -161,3 +161,6 @@ A abertura normal inicia em Projetos, sem abrir automaticamente o primeiro proje
 
 ## Editor 0.35 — edição narrativa direta
 Preserva o fluxo 0.34. Clique na caixa de diálogo do palco para editar a fala ou as escolhas. Criação de duas escolhas em um formulário único, com validação de textos e uma transação de histórico. Escolhas existentes podem ter texto e destino alterados por seletores contextuais, mantendo demais atributos. Não requer digitar IDs de destino. Testes de interação e três capturas adicionais. CI 0.34 aprovado (48200413302); 0.35 pendente. Sem alterações no runtime, no formato ou na Alpha 1.
+
+## Editor 0.36 — foco visual novel
+Minigames e animações independentes ficam fora da criação padrão. Acesso às ferramentas legadas pelo menu Projeto; nenhum recurso ou referência existente é excluído. Nova camada editor/ui.lua centraliza cores, botões, estados hover, bordas, campos, superfícies de diálogo, linhas e indicador de rolagem. Mantida a organização Projetos > História > Cena. Corrigido caminho de edição de escolhas com comando transacional patchChoice. CI 0.35 falhou no teste de edição de texto de escolha (48206042154); CI 0.36 pendente. Ainda não é uma biblioteca completa, nem homologação visual ou Windows.
