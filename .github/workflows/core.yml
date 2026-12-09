@@ -87,17 +87,17 @@ jobs:
       - name: Verify packaged Alpha on LÖVE
         run: |
           export XDG_DATA_HOME="$(mktemp -d)"
-          timeout 60 xvfb-run -a love dist/Lua-Flash-Studio-Alpha-0.31.love --alpha-check
+          timeout 60 xvfb-run -a love dist/Lua-Flash-Studio-Alpha-0.32.love --alpha-check
           tempdir=$(mktemp -d)
-          python3 -m zipfile -e dist/Lua-Flash-Studio-Alpha-0.31-Windows.zip "$tempdir"
+          python3 -m zipfile -e dist/Lua-Flash-Studio-Alpha-0.32-Windows.zip "$tempdir"
           timeout 60 xvfb-run -a love "$tempdir" --alpha-check
           cd dist && sha256sum -c SHA256SUMS.txt
       - name: Upload tested Alpha package
         uses: actions/upload-artifact@v4
         with:
-          name: lua-flash-studio-alpha-0.31
+          name: lua-flash-studio-alpha-0.32
           path: |
-            dist/Lua-Flash-Studio-Alpha-0.31.love
-            dist/Lua-Flash-Studio-Alpha-0.31-Windows.zip
+            dist/Lua-Flash-Studio-Alpha-0.32.love
+            dist/Lua-Flash-Studio-Alpha-0.32-Windows.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error

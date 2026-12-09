@@ -7,7 +7,7 @@ local kinds={say="Diálogo",choice="Escolhas",["end"]="Final",branch="Condição
 function Nav.install(Shell)
   function Shell:goHome()
     self:_setTab("node");self.screen=self.c:document() and "home" or "projects"
-    self.homeOffset=0;self.homeCategory="story";self.view=nil;self.markers={};self.inspectorRect=nil;self.storyStage:clear()
+    self.homeOffset=0;self.homeCategory=(self.c:definition() and not self.c:definition().story) and "games" or "story";self.view=nil;self.markers={};self.inspectorRect=nil;self.storyStage:clear()
   end
   function Shell:_openItem(kind,id)
     self:_setTab(kind);self.advanced=kind=="scene"
