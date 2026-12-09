@@ -45,7 +45,7 @@ function Shell:_prompt(label,value,apply,multiline)
   self.modal=Buffer.new(tostring(value or ""),multiline and 65536 or 256)
   self.modal.label=label;self.modal.apply=apply;self.modal.multiline=multiline==true
 end
-function Shell:_setTab(tab) self.objectListRect=nil;self.dialogueForm=nil;self.elementPicker=nil;self.screen="editor";self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
+function Shell:_setTab(tab) if tab=="node" and self.tab~="node" then self.advanced=false end;self.objectListRect=nil;self.dialogueForm=nil;self.elementPicker=nil;self.screen="editor";self.tab=tab;self.mapStroke=nil;self.mapPan=nil;self.regionMode=nil;self.regionDrag=nil;self.eventOffset=0;self.eventRule=nil;self.offset=0;self.drag=nil;self.pan=nil;self.storyDrag=nil;self.storyPicker=nil;self.graphPan=nil;self.graphLink=nil;if tab~="node" then self.storyStage:clear() end end
 function Shell:_new(kind)
   self:_prompt("Project ID (local workspace)",kind.."_project",function(id)
     if self.c:create(id,id,kind) then self:goHome() end
@@ -1104,12 +1104,14 @@ function Shell:draw()
     g.origin();g.setScissor();g.setFont(self.font);g.clear(colors.bg)
     local w,h=self.width,self.height
     if w<640 or h<400 then self.view=nil;self.markers={};self:_text("Resize window to at least 640 x 400",8,8);return end
+    if not self.c:document() then self.screen="projects" end
     self:_studioHeader()
     local stage=rect(0,38,w,h-62)
     self.storyNavRect=nil;self.resourceDockRect=nil;self.workspaceRect=nil
-    if not self.c:document() then self.screen="projects" end
+    self.homeActions=nil;self.storyActions=nil;self.homeRect=nil;self.storyRect=nil
     if self.elementPicker then self:_chooseView(stage)
-    elseif self.screen=="home" or self.screen=="projects" then self:_studioHome(stage)
+    elseif self.screen=="home" or self.screen=="projects" then
+      stage.h=stage.h-46;self:_studioHome(stage);self:_homeFooter(rect(0,h-70,w,46))
     elseif self.tab=="asset" then self:_libraryView(stage)
     elseif self:_is2D() then stage=self:_2dWorkspace(stage)
     elseif self.tab=="node" then stage=self:_narrativeWorkspace(stage)
@@ -1339,7 +1341,6 @@ function Shell:wheel(y,x,mouseY)
   if self.tab=="asset" and not self.elementPicker then self.libraryOffset=math.max(0,(self.libraryOffset or 0)-math.floor(y));return end
   if self.elementPicker then self.elementPicker.offset=math.max(0,self.elementPicker.offset-math.floor(y*3));return end
   if self.screen=="home" or self.screen=="projects" then self.homeOffset=math.max(0,(self.homeOffset or 0)-math.floor(y*3));return end
-  if x and inside(self.storyNavRect,x,mouseY) then self.storyNavOffset=math.max(0,(self.storyNavOffset or 0)-math.floor(y*3));return end
   if x and inside(self.resourceDockRect,x,mouseY) then self.dockOffset=math.max(0,(self.dockOffset or 0)-math.floor(y*3));return end
   if self.tab=="node" and x and inside(self.storyRect,x,mouseY) then
     if self.storyMode=="theme" then self.themeOffset=math.max(0,(self.themeOffset or 0)-math.floor(y*3))

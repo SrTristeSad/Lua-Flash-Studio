@@ -52,3 +52,5 @@ Goal: a creator can author a visual novel and call reusable 2D scenes and cinema
 
 ## Post-candidate UI reconstruction (0.32)
 Creator reported that the interface did not match prior decisions. Restore simple Kocho-inspired VN and Godot-inspired animation/game 2D workspaces, with reusable scenes. Separate project navigation and dedicated workspaces; compact chrome. Alpha 1 and Core RC1 preserved. Automated and creator visual acceptance pending. CI alone cannot certify design.
+
+- 0.33: creator confirmed the intended application-like flow: projects, single History list, bottom New scene/New animation/New minigame, focused narrative editor with no permanent sidebar; separate Godot-style 2D and cinematic workspaces. Removed the 0.32 category rail and narrative sidebar; advanced story options are full-page, contextual. CI 0.32 passed (48194311104), 0.33 pending. Automated screenshots are evidence for visual review, not creator approval.

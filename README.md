@@ -152,3 +152,6 @@ Novo diagnóstico `love . --alpha-check`: executa a demonstração no backend re
 
 ## Editor 0.32 — reconstrução dos ambientes
 Referências aprovadas: VN simples inspirada no Kocho e áreas 2D/animação inspiradas na organização desktop do Godot. Cabeçalho compacto, navegação de projeto por categorias à esquerda, lista de cenas narrativas ao lado do palco, ações da fala abaixo, árvore compacta e recursos no canto inferior esquerdo, inspetor à direita e timeline abaixo do palco. Eventos/mapas em modos locais. Sem alterar runtime ou branch alpha-1. CI e avaliação visual pelo criador pendentes.
+
+## Editor 0.33 — fluxo de criação confirmado
+Correção do layout 0.32: Projetos em uma tela, História com lista única das cenas narrativas, animações, sprites e minigames, três ações de criação no rodapé. Editor narrativo sem barra lateral: palco, ferramentas da cena embaixo e opções avançadas em telas próprias. O inspetor, árvore e timeline permanecem nos ambientes 2D/animação. Nenhuma alteração de runtime ou formato. CI 0.32 aprovado (48194311104); CI 0.33 e avaliação visual pendentes.
